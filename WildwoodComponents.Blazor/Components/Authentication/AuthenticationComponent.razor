@@ -473,26 +473,29 @@
                 <p>
                     @if (_isLogin)
                     {
-                        @if (AllowRegistration == false)
+                        @* The state comes from AuthConfigFooter.Resolve over an explicit load state, so
+                           the render before the fetch starts shows the spinner, not the failure text. *@
+                        var footerState = FooterRegistrationState;
+                        @if (footerState == AuthFooterRegistrationState.Hidden)
                         {
                             @* The host hid sign-up, as the React footer does: render nothing at all,
                                not even an explanation of a gate the host chose. *@
                         }
-                        else if (_authConfig == null && AllowRegistration != true && IsLoading)
+                        else if (footerState == AuthFooterRegistrationState.Loading)
                         {
                             <small class="text-muted">
                                 <i class="fas fa-spinner fa-spin"></i>
                                 Loading authentication configuration...
                             </small>
                         }
-                        else if (_authConfig == null && AllowRegistration != true)
+                        else if (footerState == AuthFooterRegistrationState.LoadFailed)
                         {
                             <small class="text-muted">
                                 <i class="fas fa-exclamation-circle"></i>
                                 Unable to load authentication configuration.
                             </small>
                         }
-                        else if (ShowRegistration)
+                        else if (footerState == AuthFooterRegistrationState.SignUp)
                         {
                             <span>Don't have an account? </span>
                             <button type="button" class="btn-link" @onclick="HandleRegisterClick">Sign up</button>
@@ -670,13 +673,8 @@
         }
         _model.AppVersion = WildwoodOptions?.AppVersion ?? "1.0.0";
 
-        // Load authentication configuration first if not provided
-        if (_authConfig == null && !string.IsNullOrEmpty(AppId))
-        {
-            _authConfig = await ExecuteAsync(async () => 
-                await AuthService.GetAuthenticationConfigurationAsync(AppId), 
-                "Loading authentication configuration");
-        }
+        // Load authentication configuration first if not provided (tracks _authConfigLoadState)
+        await LoadAuthConfigurationAsync();
 
         // Load app-specific providers if not provided and AppId is available
         if (_availableProviders == null)
@@ -942,6 +940,11 @@
 
     protected override async Task OnComponentErrorAsync(Exception exception, string context)
     {
+        if (context == "Failed to initialize component")
+        {
+            MarkAuthConfigLoadAbandoned();
+        }
+
         // Send the detailed error message to the parent component
         if (OnAuthenticationError.HasDelegate)
         {
