@@ -863,7 +863,11 @@
             {
                 _pendingAuthResponse.RequiresDisclaimerAcceptance = false;
                 await CompleteSignInAsync(_pendingAuthResponse);
-                _successMessage = "Login successful!";
+                if (!_showPasskeyOnboarding)
+                {
+                    // Not while the passkey step is showing: sign-in has not completed yet.
+                    _successMessage = "Login successful!";
+                }
             }
 
             _pendingAuthResponse = null;
@@ -1583,6 +1587,9 @@
         {
             if (OnTwoFactorEnrollmentRequired.HasDelegate)
             {
+                // The host takes the flow from here and never returns it to this component, so a
+                // pending new-signup mark must not linger into a later, unrelated sign-in.
+                ClearNewSignupMark();
                 await OnTwoFactorEnrollmentRequired.InvokeAsync(response);
                 return;
             }

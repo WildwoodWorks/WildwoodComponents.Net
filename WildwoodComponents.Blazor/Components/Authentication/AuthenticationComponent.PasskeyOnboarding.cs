@@ -36,6 +36,13 @@ public partial class AuthenticationComponent
         _newSignupUserId = string.IsNullOrEmpty(response.UserId) ? null : response.UserId;
     }
 
+    /// <summary>Drops a pending new-signup mark without offering the step.</summary>
+    private void ClearNewSignupMark()
+    {
+        _isNewSignup = false;
+        _newSignupUserId = null;
+    }
+
     private bool _showPasskeyOnboarding;
     private AuthenticationResponse? _passkeyOnboardingResponse;
     private bool _passkeyAdded;
