@@ -33,7 +33,7 @@ WildwoodComponents exists across multiple platforms. **When a component is added
 | Payment Form | PaymentFormComponent | -- | (via paymentService) | PaymentFormComponent | -- | -- |
 | Notifications | NotificationComponent | -- | notificationService | NotificationComponent | -- | -- |
 | 2FA Settings | TwoFactorSettingsComponent | -- | twoFactorService | TwoFactorSettingsComponent | -- | -- |
-| Passkey setup after sign-up | AuthenticationComponent (`OfferPasskeySetupOnSignup`, embeds PasskeyManagementComponent after registration) | -- | (authService.isPasskeyEnabled) | -- | -- | -- |
+| Passkey setup after sign-up | AuthenticationComponent (`OfferPasskeySetupOnSignup`, embeds PasskeyManagementComponent after registration) | -- | (authService.isPasskeyEnabled) | AuthenticationComponent (`offerPasskeySetupOnSignup`, `createPasskeyCredential`; view `passkeySetup` via react-shared `useAuthenticationLogic`) | N/A (RN AuthenticationComponent has no registration form) | -- |
 | Token Registration | TokenRegistrationComponent | TokenRegistrationViewComponent | (via authService) | TokenRegistrationComponent | -- | -- |
 | Registration & Subscription | RegistrationAndSubscriptionComponent (+ RegistrationSubscriptionPricing / Signup / Manage) | (Razor ViewComponents pending) | appTierService + authService | RegistrationAndSubscriptionComponent (+ the three views) | -- | -- |
 | App Tier *(deprecated -> manage view)* | AppTierComponent | AppTierViewComponent | appTierService | AppTierComponent | -- | -- |
