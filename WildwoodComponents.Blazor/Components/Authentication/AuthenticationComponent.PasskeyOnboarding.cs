@@ -11,8 +11,6 @@ namespace WildwoodComponents.Blazor.Components.Authentication;
 /// </summary>
 public partial class AuthenticationComponent
 {
-    [Inject] private IPasskeyManagementService PasskeyManagement { get; set; } = default!;
-
     /// <summary>
     /// Offer a newly registered user the chance to add a passkey before sign-in completes.
     /// Only shown when passkeys are enabled for the app and the browser supports them; the user
@@ -23,6 +21,20 @@ public partial class AuthenticationComponent
 
     /// <summary>Set by the registration path; consumed (one-shot) when sign-in completes.</summary>
     private bool _isNewSignup;
+
+    /// <summary>
+    /// The user id the registration signed in as, when known. A completing sign-in for a different
+    /// user (the new user abandoned a post-registration step and someone signed in instead) is not
+    /// treated as a signup.
+    /// </summary>
+    private string? _newSignupUserId;
+
+    /// <summary>Marks the sign-in now in progress as coming from a registration in this component.</summary>
+    private void MarkNewSignup(AuthenticationResponse response)
+    {
+        _isNewSignup = true;
+        _newSignupUserId = string.IsNullOrEmpty(response.UserId) ? null : response.UserId;
+    }
 
     private bool _showPasskeyOnboarding;
     private AuthenticationResponse? _passkeyOnboardingResponse;
@@ -36,7 +48,15 @@ public partial class AuthenticationComponent
     private async Task<bool> TryOfferPasskeySetupAsync(AuthenticationResponse response)
     {
         var isNewSignup = _isNewSignup;
+        var signupUserId = _newSignupUserId;
         _isNewSignup = false;
+        _newSignupUserId = null;
+
+        if (isNewSignup && signupUserId != null && !string.IsNullOrEmpty(response.UserId)
+            && !string.Equals(signupUserId, response.UserId, StringComparison.Ordinal))
+        {
+            isNewSignup = false;
+        }
 
         if (!isNewSignup || !OfferPasskeySetupOnSignup || !_webAuthnSupported
             || string.IsNullOrEmpty(AppId) || string.IsNullOrEmpty(response.JwtToken))
@@ -44,10 +64,18 @@ public partial class AuthenticationComponent
             return false;
         }
 
+        // Resolved optionally (like attribution) so hosts that register services by hand and
+        // never added the passkey service keep working: the step is simply not offered.
+        var passkeyManagement = ServiceProvider.GetService(typeof(IPasskeyManagementService)) as IPasskeyManagementService;
+        if (passkeyManagement == null)
+        {
+            return false;
+        }
+
         bool appEnabled;
         try
         {
-            appEnabled = await PasskeyManagement.IsEnabledAsync(AppId);
+            appEnabled = await passkeyManagement.IsEnabledAsync(AppId);
         }
         catch
         {
