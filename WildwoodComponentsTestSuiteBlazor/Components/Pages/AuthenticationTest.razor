@@ -27,6 +27,10 @@
             <input type="checkbox" class="form-check-input" id="showDetailedErrors" @bind="showDetailedErrors" />
             <label class="form-check-label" for="showDetailedErrors">Show Detailed Errors</label>
         </div>
+        <div class="mb-2 form-check">
+            <input type="checkbox" class="form-check-input" id="offerPasskeySetupOnSignup" @bind="offerPasskeySetupOnSignup" />
+            <label class="form-check-label" for="offerPasskeySetupOnSignup">Offer Passkey Setup On Sign-Up</label>
+        </div>
     </Settings>
     <Component>
         <div style="max-width: 480px; margin: 0 auto;">
@@ -34,6 +38,7 @@
                                      Title="@title"
                                      ShowPasswordField="@showPasswordField"
                                      ShowDetailedErrors="@showDetailedErrors"
+                                     OfferPasskeySetupOnSignup="@offerPasskeySetupOnSignup"
                                      OnAuthenticationSuccess="HandleAuthenticationSuccess"
                                      OnAuthenticationError="HandleAuthenticationError" />
         </div>
@@ -54,6 +59,7 @@
     private string? title;
     private bool showPasswordField = true;
     private bool showDetailedErrors = true;
+    private bool offerPasskeySetupOnSignup = true;
 
     private List<EventEntry> events = new();
 
@@ -67,7 +73,7 @@
 
     private void ApplySettings()
     {
-        AddEvent($"Settings applied - AppId: {appId}, ShowPassword: {showPasswordField}, DetailedErrors: {showDetailedErrors}");
+        AddEvent($"Settings applied - AppId: {appId}, ShowPassword: {showPasswordField}, DetailedErrors: {showDetailedErrors}, OfferPasskeySetup: {offerPasskeySetupOnSignup}");
         StateHasChanged();
     }
 
@@ -77,6 +83,7 @@
         title = null;
         showPasswordField = true;
         showDetailedErrors = true;
+        offerPasskeySetupOnSignup = true;
         AddEvent("Settings reset to defaults");
         StateHasChanged();
     }
