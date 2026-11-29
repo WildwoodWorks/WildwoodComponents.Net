@@ -98,6 +98,29 @@
                         OnStatusChanged="@HandleEnrollmentStatusChanged" />
                 </div>
             }
+            else if (_showPasskeyOnboarding && _passkeyOnboardingResponse != null)
+            {
+                <!-- Optional passkey setup offered to a newly registered user before sign-in completes -->
+                <div class="passkey-onboarding-section" data-ww-passkey-onboarding="offer">
+                    <div class="passkey-onboarding-intro">
+                        <h3><i class="fas fa-fingerprint"></i> Sign in faster next time</h3>
+                        <p>Add a passkey to sign in with your fingerprint, face or device PIN instead of a password. You can also do this later.</p>
+                    </div>
+                    <WildwoodComponents.Blazor.Components.Security.PasskeyManagementComponent
+                        AppId="@AppId"
+                        AuthToken="@_passkeyOnboardingResponse.JwtToken"
+                        ApiBaseUrl="@WildwoodOptions.BaseUrl"
+                        OnPasskeysChanged="@HandlePasskeyOnboardingChanged" />
+                    <div class="passkey-onboarding-actions">
+                        <button type="button"
+                                class="btn @(_passkeyAdded ? "btn-primary" : "btn-outline-secondary") w-100"
+                                data-ww-passkey-onboarding-action="@(_passkeyAdded ? "continue" : "skip")"
+                                @onclick="FinishPasskeyOnboardingAsync">
+                            @(_passkeyAdded ? "Continue" : "Skip for now")
+                        </button>
+                    </div>
+                </div>
+            }
             else if (_showPasswordReset)
             {
                 <!-- Password Reset Mode - After login with temporary password -->
@@ -840,7 +863,11 @@
             {
                 _pendingAuthResponse.RequiresDisclaimerAcceptance = false;
                 await CompleteSignInAsync(_pendingAuthResponse);
-                _successMessage = "Login successful!";
+                if (!_showPasskeyOnboarding)
+                {
+                    // Not while the passkey step is showing: sign-in has not completed yet.
+                    _successMessage = "Login successful!";
+                }
             }
 
             _pendingAuthResponse = null;
@@ -1076,6 +1103,10 @@
     /// </summary>
     private async Task HandleRegistrationAutoLoginSuccess(AuthenticationResponse authResponse)
     {
+        // A new account: CompleteSignInAsync may offer the passkey step (after disclaimers and any
+        // required 2FA enrollment, both of which re-enter CompleteSignInAsync).
+        MarkNewSignup(authResponse);
+
         // Check if disclaimer acceptance is required after registration auto-login
         if (authResponse.RequiresDisclaimerAcceptance && authResponse.PendingDisclaimers?.Any() == true)
         {
@@ -1556,6 +1587,9 @@
         {
             if (OnTwoFactorEnrollmentRequired.HasDelegate)
             {
+                // The host takes the flow from here and never returns it to this component, so a
+                // pending new-signup mark must not linger into a later, unrelated sign-in.
+                ClearNewSignupMark();
                 await OnTwoFactorEnrollmentRequired.InvokeAsync(response);
                 return;
             }
@@ -1569,6 +1603,14 @@
         _showTwoFactorEnrollment = false;
         _enrollmentResponse = null;
         _enrollmentNotice = null;
+
+        // A new account may be offered a passkey first; the step raises OnAuthenticationSuccess
+        // itself when the user continues or skips.
+        if (await TryOfferPasskeySetupAsync(response))
+        {
+            return;
+        }
+
         await OnAuthenticationSuccess.InvokeAsync(response);
     }
 
@@ -1607,7 +1649,11 @@
             && !TwoFactorEnrollmentState.IsPending(refreshed.RequiresTwoFactorEnrollment, refreshed.JwtToken))
         {
             await CompleteSignInAsync(refreshed);
-            _successMessage = "Login successful!";
+            if (!_showPasskeyOnboarding)
+            {
+                // Not while the passkey step is showing: sign-in has not completed yet.
+                _successMessage = "Login successful!";
+            }
             StateHasChanged();
             return;
         }
@@ -1616,34 +1662,6 @@
         // verified yet): say so instead of returning silently.
         _enrollmentNotice = EnrollmentStillPendingMessage;
         StateHasChanged();
-    }
-
-    /// <summary>
-    /// Handles passkey registration after successful login
-    /// </summary>
-    private async Task RegisterPasskey()
-    {
-        _successMessage = "";
-        ClearError();
-
-        await ExecuteAsync(async () =>
-        {
-            if (string.IsNullOrEmpty(AppId))
-            {
-                throw new InvalidOperationException("AppId is required for passkey registration.");
-            }
-
-            // Get registration options from server
-            var options = await AuthService.GetPasskeyRegistrationOptionsAsync(AppId);
-
-            // Call WebAuthn browser API via JS interop
-            var credential = await JS.InvokeAsync<System.Text.Json.JsonElement>("webauthnRegister", options);
-
-            // Send credential to server to complete registration
-            await AuthService.CompletePasskeyRegistrationAsync(AppId, credential);
-
-            _successMessage = "Passkey registered successfully! You can now sign in using your biometrics.";
-        }, "Registering passkey");
     }
 
     private bool ShouldShowCaptcha()

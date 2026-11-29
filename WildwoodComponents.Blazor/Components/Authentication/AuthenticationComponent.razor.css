@@ -670,3 +670,31 @@
         letter-spacing: 0.3rem;
     }
 }
+
+/* ===== Passkey Setup After Sign-Up ===== */
+.passkey-onboarding-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ww-spacing-md, 1rem);
+}
+
+.passkey-onboarding-intro h3 {
+    color: var(--ww-text-primary, #212529);
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin-bottom: var(--ww-spacing-sm, 0.5rem);
+}
+
+.passkey-onboarding-intro h3 i {
+    color: var(--ww-primary, #0d6efd);
+    margin-right: 0.35rem;
+}
+
+.passkey-onboarding-intro p {
+    color: var(--ww-text-secondary, #6c757d);
+    margin-bottom: 0;
+}
+
+.passkey-onboarding-actions {
+    margin-top: var(--ww-spacing-sm, 0.5rem);
+}

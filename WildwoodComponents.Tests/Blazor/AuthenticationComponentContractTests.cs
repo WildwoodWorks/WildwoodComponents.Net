@@ -45,6 +45,19 @@ public class AuthenticationComponentContractTests
     }
 
     [Fact]
+    public void OfferPasskeySetupOnSignup_is_a_bool_parameter_defaulting_to_true()
+    {
+        var property = typeof(AuthenticationComponent).GetProperty("OfferPasskeySetupOnSignup");
+
+        Assert.NotNull(property);
+        Assert.NotNull(property!.GetCustomAttribute<ParameterAttribute>());
+        Assert.Equal(typeof(bool), property.PropertyType);
+
+        var component = new AuthenticationComponent();
+        Assert.True((bool)property.GetValue(component)!);
+    }
+
+    [Fact]
     public void AuthenticationResponse_reads_requiresTwoFactorEnrollment()
     {
         var response = System.Text.Json.JsonSerializer.Deserialize<WildwoodComponents.Blazor.Models.AuthenticationResponse>(
