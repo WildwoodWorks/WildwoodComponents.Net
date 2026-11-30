@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Web;
 using WildwoodComponents.Shared.Models;
@@ -16,7 +17,8 @@ namespace WildwoodComponents.WebForms.Handlers
     /// </summary>
     /// <remarks>
     /// Routes, all POST: <c>/login</c>, <c>/register</c>, <c>/forgot-password</c>,
-    /// <c>/two-factor-verify</c>, <c>/reset-password</c>, <c>/two-factor-enrollment-complete</c>.
+    /// <c>/two-factor-verify</c>, <c>/reset-password</c>, <c>/two-factor-enrollment-complete</c>,
+    /// <c>/passkey-options</c>, <c>/passkey-verify</c>.
     /// <para>
     /// A rejected sign-in is answered with HTTP 200 and <c>success: false</c>, not a 4xx:
     /// the script treats any non-OK status as a transport failure and replaces the API's
@@ -77,6 +79,103 @@ namespace WildwoodComponents.WebForms.Handlers
                 return true;
             }
 
+            if (RouteEquals(route, "/passkey-options"))
+            {
+                await PasskeyOptionsAsync(context).ConfigureAwait(false);
+                return true;
+            }
+
+            if (RouteEquals(route, "/passkey-verify"))
+            {
+                await PasskeyVerifyAsync(context).ConfigureAwait(false);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Starts a passkey sign-in: hands the browser the API's WebAuthn options unchanged.
+        /// </summary>
+        private static async Task PasskeyOptionsAsync(HttpContextBase context)
+        {
+            var passkeys = WildwoodWebForms.Auth as IWildwoodPasskeySignInService;
+            var options = passkeys == null
+                ? null
+                : await passkeys.GetPasskeyAuthenticationOptionsAsync().ConfigureAwait(false);
+
+            JsonElement parsed;
+            if (options == null || !TryParseObject(options, out parsed))
+            {
+                await WriteJsonAsync(context, new PasskeyOptionsProxyResponse
+                {
+                    Success = false,
+                    Message = "Passkey sign-in is not available right now."
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            await WriteJsonAsync(context, new PasskeyOptionsProxyResponse
+            {
+                Success = true,
+                Options = parsed
+            }).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Finishes a passkey sign-in. The answer is a password sign-in's: a two-factor challenge,
+        /// required enrollment or a forced reset hold the cookie back exactly as they do for /login.
+        /// </summary>
+        private static async Task PasskeyVerifyAsync(HttpContextBase context)
+        {
+            var body = await ReadJsonAsync<PasskeyVerifyProxyRequest>(context).ConfigureAwait(false);
+            if (body == null || body.Credential.ValueKind != JsonValueKind.Object)
+            {
+                await WriteJsonAsync(context, AuthProxyResponse.Fail("The passkey response was missing.")).ConfigureAwait(false);
+                return;
+            }
+
+            if (!(WildwoodWebForms.Auth is IWildwoodPasskeySignInService passkeys))
+            {
+                await WriteJsonAsync(context, AuthProxyResponse.Fail("Passkey sign-in is not available.")).ConfigureAwait(false);
+                return;
+            }
+
+            var result = await passkeys.VerifyPasskeyAuthenticationAsync(body.Credential, body.SessionId).ConfigureAwait(false);
+
+            if (result.Succeeded && result.Response != null && result.Response.RequiresTwoFactor)
+            {
+                await WriteJsonAsync(context, new AuthProxyResponse
+                {
+                    Success = false,
+                    RequiresTwoFactor = true,
+                    TwoFactorSessionId = result.Response.TwoFactorSessionId,
+                    Message = "Enter the verification code to finish signing in."
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            await CompleteSignInAsync(context, result, body.ReturnUrl, createPersistentCookie: false).ConfigureAwait(false);
+        }
+
+        private static bool TryParseObject(string json, out JsonElement element)
+        {
+            try
+            {
+                using (var document = JsonDocument.Parse(json))
+                {
+                    if (document.RootElement.ValueKind == JsonValueKind.Object)
+                    {
+                        element = document.RootElement.Clone();
+                        return true;
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+            }
+
+            element = default;
             return false;
         }
 
@@ -480,6 +579,26 @@ namespace WildwoodComponents.WebForms.Handlers
             /// capture.
             /// </summary>
             public AttributionPayloadModel? Attribution { get; set; }
+        }
+
+        /// <summary>
+        /// The /passkey-verify POST: the browser's WebAuthn assertion and the challenge session
+        /// from the options it was given. The API checks the assertion against that session's
+        /// challenge, so the browser cannot pick someone else's.
+        /// </summary>
+        private sealed class PasskeyVerifyProxyRequest
+        {
+            public JsonElement Credential { get; set; }
+            public string? SessionId { get; set; }
+            public string? ReturnUrl { get; set; }
+        }
+
+        /// <summary>The /passkey-options answer the script reads.</summary>
+        private sealed class PasskeyOptionsProxyResponse
+        {
+            public bool Success { get; set; }
+            public string? Message { get; set; }
+            public JsonElement? Options { get; set; }
         }
 
         private sealed class ForgotPasswordProxyRequest

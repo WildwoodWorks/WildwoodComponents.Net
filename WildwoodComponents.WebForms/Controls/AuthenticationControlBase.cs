@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using WildwoodComponents.Shared.Utilities;
 using WildwoodComponents.WebForms.Models;
+using WildwoodComponents.WebForms.Services;
 
 namespace WildwoodComponents.WebForms.Controls
 {
@@ -110,10 +112,41 @@ namespace WildwoodComponents.WebForms.Controls
             get { return Config.EnableTwoFactor; }
         }
 
-        /// <summary>Social providers to offer, or an empty list.</summary>
+        /// <summary>
+        /// Social providers to offer, or an empty list. The <c>Passkey</c> provider is the passkey
+        /// button, never a social sign-in link.
+        /// </summary>
         protected List<string> ExternalProviders
         {
-            get { return Config.ExternalProviders ?? new List<string>(); }
+            get
+            {
+                var providers = new List<string>();
+                foreach (var provider in Config.ExternalProviders ?? new List<string>())
+                {
+                    if (!PasskeySignIn.IsPasskeyProvider(provider))
+                    {
+                        providers.Add(provider);
+                    }
+                }
+                return providers;
+            }
+        }
+
+        /// <summary>
+        /// Show "Sign in with Passkey" when passkeys are enabled for the app and the browser
+        /// supports WebAuthn. Defaults to <c>true</c>.
+        /// </summary>
+        public bool ShowPasskeySignIn { get; set; } = true;
+
+        private bool _passkeyEnabled;
+
+        /// <summary>
+        /// Render the passkey button: the control allows it and the server reports passkeys enabled
+        /// for the app. It renders hidden; the script shows it only when the browser supports WebAuthn.
+        /// </summary>
+        protected bool PasskeySignInEnabled
+        {
+            get { return PasskeySignIn.ShouldShow(ShowPasskeySignIn, _passkeyEnabled); }
         }
 
         /// <summary>The proxy URL as the browser should call it.</summary>
@@ -144,6 +177,16 @@ namespace WildwoodComponents.WebForms.Controls
             {
                 _config = await WildwoodWebForms.Auth.GetAuthConfigAsync().ConfigureAwait(false);
             });
+
+            // Passkey sign-in: asked only when the control allows it and the configured auth service
+            // supports it. IsPasskeyEnabledAsync answers false on any failure.
+            if (ShowPasskeySignIn && WildwoodWebForms.Auth is IWildwoodPasskeySignInService passkeys)
+            {
+                QueueDataFetch(async () =>
+                {
+                    _passkeyEnabled = await passkeys.IsPasskeyEnabledAsync().ConfigureAwait(false);
+                });
+            }
         }
 
         /// <inheritdoc />

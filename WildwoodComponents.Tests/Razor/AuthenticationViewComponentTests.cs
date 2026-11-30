@@ -108,4 +108,67 @@ public class AuthenticationViewComponentTests
 
         Assert.False(model.AllowRegistration);
     }
+
+    private static async Task<(AuthenticationViewModel Model, FakeRazorAuthService Auth)> InvokePasskeyAsync(
+        bool passkeyEnabled,
+        bool showPasskeySignIn = true,
+        List<string>? providers = null)
+    {
+        var auth = new FakeRazorAuthService(new AuthConfigResponse
+        {
+            AllowRegistration = true,
+            ExternalProviders = providers ?? new List<string>()
+        })
+        {
+            PasskeyEnabled = passkeyEnabled
+        };
+        var component = new AuthenticationViewComponent(auth, NullLogger<AuthenticationViewComponent>.Instance)
+        {
+            ViewComponentContext = new ViewComponentContext
+            {
+                ViewContext = new ViewContext
+                {
+                    ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary())
+                }
+            },
+            ViewEngine = new NoViewEngine()
+        };
+
+        var result = await component.InvokeAsync(showPasskeySignIn: showPasskeySignIn);
+        var view = Assert.IsType<ViewViewComponentResult>(result);
+        return (Assert.IsType<AuthenticationViewModel>(view.ViewData!.Model), auth);
+    }
+
+    [Fact]
+    public async Task Passkey_sign_in_is_offered_when_the_server_enables_passkeys()
+    {
+        var (model, _) = await InvokePasskeyAsync(passkeyEnabled: true);
+
+        Assert.True(model.PasskeySignInEnabled);
+    }
+
+    [Fact]
+    public async Task Passkey_sign_in_is_not_offered_when_passkeys_are_disabled()
+    {
+        var (model, _) = await InvokePasskeyAsync(passkeyEnabled: false);
+
+        Assert.False(model.PasskeySignInEnabled);
+    }
+
+    [Fact]
+    public async Task The_host_can_turn_passkey_sign_in_off_without_asking_the_server()
+    {
+        var (model, auth) = await InvokePasskeyAsync(passkeyEnabled: true, showPasskeySignIn: false);
+
+        Assert.False(model.PasskeySignInEnabled);
+        Assert.Equal(0, auth.PasskeyChecks);
+    }
+
+    [Fact]
+    public async Task The_passkey_provider_never_renders_as_a_social_link()
+    {
+        var (model, _) = await InvokePasskeyAsync(passkeyEnabled: true, providers: new List<string> { "Google", "Passkey" });
+
+        Assert.Equal(new[] { "Google" }, model.ExternalProviders);
+    }
 }

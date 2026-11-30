@@ -342,4 +342,81 @@ public class WildwoodAuthService : IWildwoodAuthService
             EnableTwoFactor = false
         };
     }
+
+    public async Task<bool> IsPasskeyEnabledAsync()
+    {
+        if (string.IsNullOrEmpty(_appId)) return false;
+        try
+        {
+            using var response = await _httpClient.GetAsync($"webauthn/enabled/{Uri.EscapeDataString(_appId)}");
+            if (!response.IsSuccessStatusCode) return false;
+            var content = await response.Content.ReadAsStringAsync();
+            return bool.TryParse(content.Trim(), out var enabled) && enabled;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to read whether passkeys are enabled");
+            return false;
+        }
+    }
+
+    public async Task<string?> GetPasskeyAuthenticationOptionsAsync()
+    {
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync("webauthn/authenticate/options", new { AppId = _appId });
+            var content = await response.Content.ReadAsStringAsync();
+            if (response.IsSuccessStatusCode) return content;
+
+            _logger.LogWarning("WildwoodAPI passkey options returned {StatusCode}: {Content}",
+                (int)response.StatusCode, content);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get passkey authentication options");
+        }
+        return null;
+    }
+
+    public async Task<AuthResult> VerifyPasskeyAuthenticationAsync(JsonElement credential, string? sessionId)
+    {
+        var apiRequest = Shared.Utilities.PasskeySignIn.BuildVerifyRequest(_appId, credential, sessionId);
+        if (apiRequest == null) return AuthResult.Failure("The passkey response was not recognised.");
+
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync("webauthn/authenticate", apiRequest);
+            var content = await response.Content.ReadAsStringAsync();
+
+            if (response.IsSuccessStatusCode)
+            {
+                var wwResponse = JsonSerializer.Deserialize<WildwoodAuthenticateResponse>(content, JsonOptions);
+                if (wwResponse != null)
+                {
+                    var authResponse = AuthResponse.FromWildwoodResponse(wwResponse);
+
+                    // The same storage rule as LoginAsync: tokens only once two-factor is satisfied.
+                    if (!wwResponse.RequiresTwoFactor)
+                    {
+                        _sessionManager.SetTokens(wwResponse.JwtToken, wwResponse.RefreshToken);
+                        _sessionManager.SetRequiresPasswordReset(wwResponse.RequiresPasswordReset);
+                        _sessionManager.SetTwoFactorEnrollmentPending(authResponse.RequiresTwoFactorEnrollment);
+                    }
+
+                    return AuthResult.Success(authResponse);
+                }
+            }
+
+            _logger.LogWarning("WildwoodAPI passkey sign-in returned {StatusCode}: {Content}",
+                (int)response.StatusCode, content);
+
+            var errorResponse = JsonSerializer.Deserialize<ApiErrorResponse>(content, JsonOptions);
+            return AuthResult.Failure(errorResponse?.Message ?? "Passkey sign-in failed");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Passkey sign-in request failed");
+            return AuthResult.Failure("An error occurred during passkey sign-in. Please try again.");
+        }
+    }
 }

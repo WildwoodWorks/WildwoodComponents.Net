@@ -30,6 +30,24 @@ public class AuthenticationViewModel
     /// requirement and offers only Continue.
     /// </summary>
     public string? TwoFactorSetupUrl { get; set; }
+
+    /// <summary>
+    /// Render "Sign in with Passkey": the host allows it and the server reports passkeys enabled
+    /// for the app. The button starts hidden; the script shows it only when the browser supports
+    /// WebAuthn.
+    /// </summary>
+    public bool PasskeySignInEnabled { get; set; }
+}
+
+/// <summary>
+/// What <c>authentication.js</c> posts to <c>{proxy}/passkey-verify</c>: the browser's WebAuthn
+/// assertion, the challenge session from the options it was given, and the return URL.
+/// </summary>
+public class PasskeyVerifyProxyRequest
+{
+    public System.Text.Json.JsonElement Credential { get; set; }
+    public string? SessionId { get; set; }
+    public string? ReturnUrl { get; set; }
 }
 
 // ──────────────────────────────────────────────

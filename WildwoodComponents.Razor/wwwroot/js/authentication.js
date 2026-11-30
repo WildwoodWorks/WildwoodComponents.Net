@@ -211,6 +211,101 @@
         });
     }
 
+    // ===== Passkey sign-in =====
+    // The server renders the button (hidden) only when the host allows it and passkeys are
+    // enabled for the app; it is shown here only when the browser can run WebAuthn. The
+    // ceremony is the authenticate half of the Blazor package's webauthn.js: the proxy hands back
+    // the API's options, the browser signs the challenge, and the assertion goes back through
+    // the proxy, whose answer is routed like a password sign-in's (two-factor, forced reset,
+    // required enrollment).
+    const passkeyGroup = document.getElementById('ww-passkey-signin-group');
+    const passkeyButton = document.getElementById('ww-passkey-signin');
+
+    function base64UrlToBuffer(value) {
+        let base64 = String(value).replace(/-/g, '+').replace(/_/g, '/');
+        while (base64.length % 4 !== 0) base64 += '=';
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes.buffer;
+    }
+
+    function bufferToBase64Url(buffer) {
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function getPasskeyAssertion(options) {
+        const publicKey = {
+            challenge: base64UrlToBuffer(options.challenge),
+            rpId: options.rpId,
+            timeout: options.timeout || 60000,
+            userVerification: options.userVerification || 'preferred',
+            allowCredentials: options.allowCredentials ? options.allowCredentials.map(function (c) {
+                return { type: c.type, id: base64UrlToBuffer(c.id), transports: c.transports };
+            }) : undefined
+        };
+        const assertion = await navigator.credentials.get({ publicKey: publicKey });
+        if (!assertion) {
+            const cancelled = new Error('Passkey sign-in was cancelled.');
+            cancelled.name = 'NotAllowedError';
+            throw cancelled;
+        }
+        const response = assertion.response;
+        return {
+            id: bufferToBase64Url(assertion.rawId),
+            rawId: bufferToBase64Url(assertion.rawId),
+            type: assertion.type,
+            response: {
+                clientDataJSON: bufferToBase64Url(response.clientDataJSON),
+                authenticatorData: bufferToBase64Url(response.authenticatorData),
+                signature: bufferToBase64Url(response.signature),
+                userHandle: response.userHandle ? bufferToBase64Url(response.userHandle) : null
+            }
+        };
+    }
+
+    if (passkeyGroup && passkeyButton && typeof window.PublicKeyCredential === 'function'
+        && navigator.credentials && typeof navigator.credentials.get === 'function') {
+        passkeyGroup.hidden = false;
+
+        passkeyButton.addEventListener('click', async function (e) {
+            e.preventDefault();
+            setLoading(passkeyButton, true);
+            hideMessage();
+
+            try {
+                const started = await postJson('/passkey-options', {});
+                if (!started.success || !started.options) {
+                    showMessage(started.message || 'Passkey sign-in is not available right now.', 'danger');
+                    return;
+                }
+
+                let credential;
+                try {
+                    credential = await getPasskeyAssertion(started.options);
+                } catch (ceremonyError) {
+                    // The user dismissed the prompt (or it timed out): nothing failed, say nothing.
+                    if (ceremonyError && (ceremonyError.name === 'NotAllowedError' || ceremonyError.name === 'AbortError')) return;
+                    throw ceremonyError;
+                }
+
+                const result = await postJson('/passkey-verify', {
+                    credential: credential,
+                    sessionId: started.options.sessionId || null,
+                    returnUrl: returnUrl
+                });
+                routeAuthResult(result);
+            } catch (err) {
+                showMessage(err.message || 'Passkey sign-in failed. Please try again.', 'danger');
+            } finally {
+                setLoading(passkeyButton, false);
+            }
+        });
+    }
+
     // ===== Register form =====
     const registerForm = document.getElementById('ww-register-form');
     if (registerForm) {
