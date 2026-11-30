@@ -426,7 +426,7 @@
                     }
                 </EditForm>
 
-                @if (_availableProviders?.Any() == true || _passkeyEnabled)
+                @if (HasSocialProviderButtons || ShowPasskeySignInButton)
                 {
                     <div class="auth-divider">
                         <span>or</span>
@@ -434,9 +434,10 @@
 
                     <div class="social-auth-providers">
                         @* Passkey button - shown first if enabled *@
-                        @if (_passkeyEnabled && _webAuthnSupported)
+                        @if (ShowPasskeySignInButton)
                         {
                             <button type="button" class="btn btn-outline-primary social-btn passkey-btn"
+                                data-ww-passkey-signin=""
                                 @onclick="HandlePasskeyLogin" disabled="@IsLoading">
                                 <i class="fas fa-fingerprint"></i>
                                 Sign in with Passkey
@@ -703,8 +704,8 @@
         // Apply authentication configuration settings
         ApplyAuthenticationSettings();
         
-        // Apply default provider settings
-        ApplyDefaultProviderSettings();
+        // Passkey sign-in: offered when the server reports passkeys enabled for the app.
+        await LoadPasskeySignInAvailabilityAsync();
 
         // The configuration has only just arrived; re-run the gate against it.
         CollapseHiddenRegisterView();
@@ -793,42 +794,11 @@
 
             var response = await AuthService.LoginAsync(_model);
 
-            // Check if two-factor authentication is required
-            if (response.RequiresTwoFactor)
+            // Two-factor, a forced reset or pending disclaimers hold the user; otherwise sign in.
+            if (await RouteSignInResponseAsync(response))
             {
-                await EnterTwoFactorStepAsync(response);
-                return;
+                _successMessage = "Login successful!";
             }
-
-            // Check if password reset is required (temporary password was used)
-            if (response.RequiresPasswordReset)
-            {
-                _pendingAuthResponse = response;
-                _showPasswordReset = true;
-                _resetModel = new PasswordResetModel();
-
-                // Load password requirements for display
-                if (!string.IsNullOrEmpty(AppId))
-                {
-                    _passwordRequirements = await AuthService.GetPasswordRequirementsAsync(AppId);
-                }
-
-                StateHasChanged();
-                return;
-            }
-
-            // Check if disclaimer acceptance is required
-            if (response.RequiresDisclaimerAcceptance && response.PendingDisclaimers?.Any() == true)
-            {
-                _pendingAuthResponse = response;
-                _pendingDisclaimers = response.PendingDisclaimers;
-                _showDisclaimers = true;
-                StateHasChanged();
-                return;
-            }
-
-            await CompleteSignInAsync(response);
-            _successMessage = "Login successful!";
         }, "Processing authentication");
     }
 
@@ -1541,43 +1511,6 @@
         StateHasChanged();
     }
 
-    private void ApplyDefaultProviderSettings()
-    {
-        if (_authConfig?.DefaultProvider == null || _availableProviders == null) return;
-
-        // Check if passkey provider is available
-        _passkeyEnabled = _availableProviders?.Any(p =>
-            p.Name.Equals("Passkey", StringComparison.OrdinalIgnoreCase)) == true;
-    }
-
-    /// <summary>
-    /// Handles passkey authentication using WebAuthn
-    /// </summary>
-    private async Task HandlePasskeyLogin()
-    {
-        _successMessage = "";
-        ClearError();
-
-        await ExecuteAsync(async () =>
-        {
-            if (string.IsNullOrEmpty(AppId))
-            {
-                throw new InvalidOperationException("AppId is required for passkey authentication.");
-            }
-
-            // Get authentication options from server
-            var options = await AuthService.GetPasskeyAuthenticationOptionsAsync(AppId);
-
-            // Call WebAuthn browser API via JS interop
-            var credential = await JS.InvokeAsync<System.Text.Json.JsonElement>("webauthnAuthenticate", options);
-
-            // Send assertion to server for verification
-            var response = await AuthService.VerifyPasskeyAuthenticationAsync(AppId, credential);
-
-            await CompleteSignInAsync(response);
-            _successMessage = "Passkey authentication successful!";
-        }, "Authenticating with passkey");
-    }
 
     /// <summary>
     /// Every successful sign-in path ends here. A response restricted by "2FA required" goes to
