@@ -171,6 +171,7 @@ public class AuthenticationComponentPasskeySignInTests : IDisposable
     [Theory]
     [InlineData("Authentication was cancelled or timed out.", true)]
     [InlineData("AbortError: The operation was aborted.", true)]
+    [InlineData("The operation was aborted.", true)]
     [InlineData("Security error during authentication.", false)]
     [InlineData(null, false)]
     public void Recognises_a_dismissed_prompt(string? message, bool expected)

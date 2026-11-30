@@ -275,6 +275,8 @@
             e.preventDefault();
             setLoading(passkeyButton, true);
             hideMessage();
+            // A name typed into an earlier password attempt is not who this sign-in is for.
+            pendingUsername = null;
 
             try {
                 const started = await postJson('/passkey-options', {});

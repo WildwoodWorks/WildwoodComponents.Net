@@ -45,8 +45,10 @@ namespace WildwoodComponents.WebForms.Tests
         }
 
         [Theory]
+        // What WildwoodAPI's WebAuthnController.IsPasskeyEnabled actually answers.
+        [InlineData("{\"enabled\":true}", true)]
+        [InlineData("{\"enabled\":false}", false)]
         [InlineData("true", true)]
-        [InlineData("false", false)]
         public async Task Reads_whether_passkeys_are_enabled(string body, bool expected)
         {
             var handler = new FakeHttpMessageHandler().WhenOk("webauthn/enabled/app-1", body);

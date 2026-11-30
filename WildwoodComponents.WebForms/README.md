@@ -57,7 +57,8 @@ Both come from the app's Details page in [WildwoodAdmin](https://admin.wildwoodw
 
 The Authentication control shows **Sign in with Passkey** (`data-ww-passkey-signin`) when passkeys
 are enabled for the app and the browser supports WebAuthn. Set `ShowPasskeySignIn="false"` to hide
-it. The shipped proxy handles both routes, `/passkey-options` and `/passkey-verify`, and finishes a
+it in the control's markup (the control reads it during `OnInit`, so setting it from `Page_Load`
+comes too late). The shipped proxy handles both routes, `/passkey-options` and `/passkey-verify`, and finishes a
 passkey sign-in the way it finishes a password one: a two-factor challenge, required two-factor
 setup or a forced reset all hold the cookie back. A dismissed passkey prompt shows no error.
 

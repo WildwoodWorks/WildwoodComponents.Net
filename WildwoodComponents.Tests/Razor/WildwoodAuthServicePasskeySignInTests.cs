@@ -32,8 +32,10 @@ public class WildwoodAuthServicePasskeySignInTests
     private static JsonElement Credential() => JsonDocument.Parse(Assertion).RootElement;
 
     [Theory]
+    // What WildwoodAPI's WebAuthnController.IsPasskeyEnabled actually answers.
+    [InlineData("{\"enabled\":true}", true)]
+    [InlineData("{\"enabled\":false}", false)]
     [InlineData("true", true)]
-    [InlineData("false", false)]
     [InlineData("{}", false)]
     public async Task Reads_whether_passkeys_are_enabled(string body, bool expected)
     {

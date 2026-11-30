@@ -20,6 +20,37 @@ public static class PasskeySignIn
         showParameter && appPasskeyEnabled;
 
     /// <summary>
+    /// Reads the <c>GET api/webauthn/enabled/{appId}</c> answer. WildwoodAPI returns
+    /// <c>{"enabled": true}</c>; a bare JSON <c>true</c> is accepted too, as Blazor's
+    /// <c>PasskeyManagementService.IsEnabledAsync</c> does. Anything else, including a body that
+    /// is not JSON, answers <c>false</c>.
+    /// </summary>
+    public static bool ParseEnabledResponse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return false;
+        try
+        {
+            using var document = JsonDocument.Parse(json!);
+            var root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.True) return true;
+            if (root.ValueKind != JsonValueKind.Object) return false;
+
+            foreach (var property in root.EnumerateObject())
+            {
+                if (string.Equals(property.Name, "enabled", StringComparison.OrdinalIgnoreCase))
+                {
+                    return property.Value.ValueKind == JsonValueKind.True;
+                }
+            }
+            return false;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// The server lists passkeys as a provider named <c>Passkey</c>. It is not an OAuth provider,
     /// so it never renders as a social sign-in link.
     /// </summary>

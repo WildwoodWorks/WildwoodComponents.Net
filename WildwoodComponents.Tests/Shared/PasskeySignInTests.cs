@@ -26,6 +26,22 @@ public class PasskeySignInTests
     }
 
     [Theory]
+    [InlineData("{\"enabled\":true}", true)]
+    [InlineData("{\"Enabled\":true}", true)]
+    [InlineData("{\"enabled\":false}", false)]
+    [InlineData("{\"enabled\":\"true\"}", false)]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("{}", false)]
+    [InlineData("not json", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Reads_the_enabled_answer_the_api_sends(string? body, bool expected)
+    {
+        Assert.Equal(expected, PasskeySignIn.ParseEnabledResponse(body));
+    }
+
+    [Theory]
     [InlineData("Passkey", true)]
     [InlineData("passkey", true)]
     [InlineData("Google", false)]

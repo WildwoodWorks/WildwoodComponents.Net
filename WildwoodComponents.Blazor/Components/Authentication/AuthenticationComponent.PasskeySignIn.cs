@@ -122,12 +122,14 @@ public partial class AuthenticationComponent
 
     /// <summary>
     /// webauthn.js reports a dismissed or timed-out prompt (<c>NotAllowedError</c>) as
-    /// "Authentication was cancelled or timed out." and rethrows an <c>AbortError</c> as is.
+    /// "Authentication was cancelled or timed out." and rethrows an <c>AbortError</c> as is, whose
+    /// message may carry the name or only the browser's "The operation was aborted."
     /// </summary>
     internal static bool IsPasskeyCancellation(string? message) =>
         message != null
         && (message.Contains("cancelled or timed out", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("AbortError", StringComparison.Ordinal));
+            || message.Contains("AbortError", StringComparison.Ordinal)
+            || message.Contains("operation was aborted", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The checks every credential sign-in runs before it completes. Returns <c>true</c> when sign-in

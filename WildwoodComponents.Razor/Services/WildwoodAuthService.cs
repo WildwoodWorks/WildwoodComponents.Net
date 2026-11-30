@@ -351,7 +351,8 @@ public class WildwoodAuthService : IWildwoodAuthService
             using var response = await _httpClient.GetAsync($"webauthn/enabled/{Uri.EscapeDataString(_appId)}");
             if (!response.IsSuccessStatusCode) return false;
             var content = await response.Content.ReadAsStringAsync();
-            return bool.TryParse(content.Trim(), out var enabled) && enabled;
+            // The API answers {"enabled": true}, not a bare boolean.
+            return Shared.Utilities.PasskeySignIn.ParseEnabledResponse(content);
         }
         catch (Exception ex)
         {

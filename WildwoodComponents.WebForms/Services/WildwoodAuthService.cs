@@ -526,7 +526,8 @@ namespace WildwoodComponents.WebForms.Services
                 {
                     if (!response.IsSuccessStatusCode) return false;
                     var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    return bool.TryParse(content.Trim(), out var enabled) && enabled;
+                    // The API answers {"enabled": true}, not a bare boolean.
+                    return WildwoodComponents.Shared.Utilities.PasskeySignIn.ParseEnabledResponse(content);
                 }
             }
             catch (OperationCanceledException)
