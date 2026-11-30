@@ -779,7 +779,16 @@ namespace WildwoodComponents.Blazor.Services
                     return await response.Content.ReadFromJsonAsync<CaptchaConfiguration>();
                 }
 
-                _logger.LogWarning("Failed to get captcha configuration for app {AppId}. Status: {StatusCode}", appId, response.StatusCode);
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    // An app with no CAPTCHA configured is the normal case, not a fault: every login
+                    // page load would otherwise log a warning.
+                    _logger.LogDebug("No captcha configuration for app {AppId} (404)", appId);
+                }
+                else
+                {
+                    _logger.LogWarning("Failed to get captcha configuration for app {AppId}. Status: {StatusCode}", appId, response.StatusCode);
+                }
                 return null;
             }
             catch (Exception ex)
