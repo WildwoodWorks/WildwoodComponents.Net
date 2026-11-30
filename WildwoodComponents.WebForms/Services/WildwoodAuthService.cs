@@ -595,6 +595,12 @@ namespace WildwoodComponents.WebForms.Services
                         var wwResponse = Deserialize<WildwoodAuthenticateResponse>(content);
                         if (wwResponse != null)
                         {
+                            // The passkey answer names the user id userId, not the login answer's id.
+                            if (string.IsNullOrEmpty(wwResponse.Id))
+                            {
+                                wwResponse.Id = WildwoodComponents.Shared.Utilities.PasskeySignIn.ReadUserId(content) ?? string.Empty;
+                            }
+
                             var authResponse = AuthResponse.FromWildwoodResponse(wwResponse);
 
                             // The same storage rule as LoginAsync: tokens only once two-factor is satisfied.

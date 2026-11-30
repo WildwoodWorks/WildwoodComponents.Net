@@ -20,8 +20,8 @@ namespace WildwoodComponents.WebForms.Tests
             "\"response\":{\"clientDataJSON\":\"cd\",\"authenticatorData\":\"ad\",\"signature\":\"sig\",\"userHandle\":null}}";
 
         private const string SignedIn =
-            "{\"jwtToken\":\"jwt-access\",\"refreshToken\":\"jwt-refresh\",\"id\":\"user-1\"," +
-            "\"email\":\"a@b.test\",\"requiresTwoFactor\":false}";
+            "{\"success\":true,\"jwtToken\":\"jwt-access\",\"refreshToken\":\"jwt-refresh\",\"userId\":\"user-1\"," +
+            "\"email\":\"a@b.test\"}";
 
         private static WildwoodAuthService Create(FakeHttpMessageHandler handler, out IWildwoodSessionManager session)
         {
@@ -91,6 +91,7 @@ namespace WildwoodComponents.WebForms.Tests
             var result = await service.VerifyPasskeyAuthenticationAsync(Credential(), "s1");
 
             Assert.True(result.Succeeded);
+            Assert.Equal("user-1", result.Response!.UserId);
             Assert.Equal("jwt-access", session.GetAccessToken());
             Assert.Contains("\"s1\"", handler.Single("webauthn/authenticate").Body);
         }

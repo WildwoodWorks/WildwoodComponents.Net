@@ -51,6 +51,34 @@ public static class PasskeySignIn
     }
 
     /// <summary>
+    /// The user id from a <c>POST api/webauthn/authenticate</c> answer. WildwoodAPI's passkey
+    /// response names it <c>userId</c>, where the login response the SDK model mirrors names it
+    /// <c>id</c>, so a passkey answer deserialized as a login one would carry no user id.
+    /// </summary>
+    public static string? ReadUserId(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            using var document = JsonDocument.Parse(json!);
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (string.Equals(property.Name, "userId", StringComparison.OrdinalIgnoreCase)
+                    && property.Value.ValueKind == JsonValueKind.String)
+                {
+                    return property.Value.GetString();
+                }
+            }
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// The server lists passkeys as a provider named <c>Passkey</c>. It is not an OAuth provider,
     /// so it never renders as a social sign-in link.
     /// </summary>

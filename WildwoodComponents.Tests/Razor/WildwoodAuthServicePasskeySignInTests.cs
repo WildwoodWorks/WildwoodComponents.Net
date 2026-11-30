@@ -18,7 +18,8 @@ public class WildwoodAuthServicePasskeySignInTests
         """;
 
     private const string SignedIn =
-        "{\"jwtToken\":\"jwt-access\",\"refreshToken\":\"refresh-1\",\"id\":\"user-1\",\"email\":\"a@b.test\",\"requiresTwoFactor\":false}";
+        // WildwoodAPI's PasskeyAuthenticationResponse: userId, not the login answer's id.
+        "{\"success\":true,\"userId\":\"user-1\",\"email\":\"a@b.test\",\"jwtToken\":\"jwt-access\",\"refreshToken\":\"refresh-1\"}";
 
     private static (WildwoodAuthService Service, FakeHttpMessageHandler Handler, FakeSessionManager Session) CreateService()
     {
@@ -84,6 +85,7 @@ public class WildwoodAuthServicePasskeySignInTests
         var result = await service.VerifyPasskeyAuthenticationAsync(Credential(), "s1");
 
         Assert.True(result.Succeeded);
+        Assert.Equal("user-1", result.Response!.UserId);
         Assert.Equal("jwt-access", session.GetAccessToken());
         var body = handler.Requests[0].Body!;
         Assert.Contains("\"s1\"", body);

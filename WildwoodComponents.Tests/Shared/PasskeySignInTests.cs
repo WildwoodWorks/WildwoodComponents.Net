@@ -42,6 +42,17 @@ public class PasskeySignInTests
     }
 
     [Theory]
+    [InlineData("{\"success\":true,\"userId\":\"user-1\"}", "user-1")]
+    [InlineData("{\"UserId\":\"user-1\"}", "user-1")]
+    [InlineData("{\"id\":\"user-1\"}", null)]
+    [InlineData("not json", null)]
+    [InlineData(null, null)]
+    public void Reads_the_user_id_from_the_passkey_answer(string? body, string? expected)
+    {
+        Assert.Equal(expected, PasskeySignIn.ReadUserId(body));
+    }
+
+    [Theory]
     [InlineData("Passkey", true)]
     [InlineData("passkey", true)]
     [InlineData("Google", false)]
