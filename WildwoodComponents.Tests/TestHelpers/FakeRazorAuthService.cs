@@ -20,6 +20,18 @@ public class FakeRazorAuthService : IWildwoodAuthService
 
     public Task<AuthConfigResponse?> GetAuthConfigAsync() => Task.FromResult(_config);
 
+    /// <summary>What <see cref="IsPasskeyEnabledAsync"/> answers; the other read a ViewComponent makes.</summary>
+    public bool PasskeyEnabled { get; set; }
+
+    /// <summary>How many times the passkey check was asked.</summary>
+    public int PasskeyChecks { get; private set; }
+
+    public Task<bool> IsPasskeyEnabledAsync()
+    {
+        PasskeyChecks++;
+        return Task.FromResult(PasskeyEnabled);
+    }
+
     public Task<AuthResult> LoginAsync(LoginRequest request) => throw new NotSupportedException();
 
     public Task<AuthResult> RegisterAsync(RegisterRequest request) => throw new NotSupportedException();

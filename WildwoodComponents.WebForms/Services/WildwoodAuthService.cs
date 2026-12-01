@@ -15,7 +15,7 @@ namespace WildwoodComponents.WebForms.Services
     /// Calls the WildwoodAPI authentication endpoints. Endpoint paths and request shapes
     /// match the Razor package's <c>WildwoodAuthService</c> exactly.
     /// </summary>
-    public sealed class WildwoodAuthService : WildwoodServiceBase, IWildwoodAuthService
+    public sealed class WildwoodAuthService : WildwoodServiceBase, IWildwoodAuthService, IWildwoodPasskeySignInService
     {
         private readonly string _appVersion;
         private readonly WildwoodAttributionStore? _attribution;
@@ -507,6 +507,128 @@ namespace WildwoodComponents.WebForms.Services
             catch (JsonException)
             {
                 return null;
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsPasskeyEnabledAsync(CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrEmpty(AppId)) return false;
+            try
+            {
+                // Anonymous on the API, so no bearer: a stale session token must not ride along.
+                using (var response = await SendAsync(
+                           HttpMethod.Get,
+                           $"webauthn/enabled/{Uri.EscapeDataString(AppId)}",
+                           null,
+                           false,
+                           cancellationToken).ConfigureAwait(false))
+                {
+                    if (!response.IsSuccessStatusCode) return false;
+                    var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    // The API answers {"enabled": true}, not a bare boolean.
+                    return WildwoodComponents.Shared.Utilities.PasskeySignIn.ParseEnabledResponse(content);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Failed to read whether passkeys are enabled: " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<string?> GetPasskeyAuthenticationOptionsAsync(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using (var response = await SendAsync(
+                           HttpMethod.Post,
+                           "webauthn/authenticate/options",
+                           new { AppId },
+                           false,
+                           cancellationToken).ConfigureAwait(false))
+                {
+                    var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (response.IsSuccessStatusCode) return content;
+
+                    Logger.Warn("WildwoodAPI passkey options returned " + (int)response.StatusCode + ": " + Truncate(content));
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Failed to get passkey authentication options.", ex);
+            }
+            return null;
+        }
+
+        /// <inheritdoc />
+        public async Task<AuthResult> VerifyPasskeyAuthenticationAsync(
+            JsonElement credential,
+            string? sessionId,
+            CancellationToken cancellationToken = default)
+        {
+            var apiRequest = WildwoodComponents.Shared.Utilities.PasskeySignIn.BuildVerifyRequest(AppId, credential, sessionId);
+            if (apiRequest == null) return AuthResult.Failure("The passkey response was not recognised.");
+
+            try
+            {
+                using (var response = await SendAsync(
+                           HttpMethod.Post,
+                           "webauthn/authenticate",
+                           apiRequest,
+                           false,
+                           cancellationToken).ConfigureAwait(false))
+                {
+                    var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var wwResponse = Deserialize<WildwoodAuthenticateResponse>(content);
+                        if (wwResponse != null)
+                        {
+                            // The passkey answer names the user id userId, not the login answer's id.
+                            if (string.IsNullOrEmpty(wwResponse.Id))
+                            {
+                                wwResponse.Id = WildwoodComponents.Shared.Utilities.PasskeySignIn.ReadUserId(content) ?? string.Empty;
+                            }
+
+                            var authResponse = AuthResponse.FromWildwoodResponse(wwResponse);
+
+                            // The same storage rule as LoginAsync: tokens only once two-factor is satisfied.
+                            if (!wwResponse.RequiresTwoFactor)
+                            {
+                                SessionManager.SetTokens(wwResponse.JwtToken, wwResponse.RefreshToken);
+                                SessionManager.SetRequiresPasswordReset(wwResponse.RequiresPasswordReset);
+                                SessionManager.SetTwoFactorEnrollmentPending(authResponse.RequiresTwoFactorEnrollment);
+                            }
+
+                            return AuthResult.Success(authResponse);
+                        }
+                    }
+
+                    Logger.Warn("WildwoodAPI passkey sign-in returned " + (int)response.StatusCode + ": " + Truncate(content));
+
+                    var errorResponse = Deserialize<ApiErrorResponse>(content);
+                    return AuthResult.Failure(errorResponse?.Message ?? "Passkey sign-in failed");
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Passkey sign-in request failed.", ex);
+                return AuthResult.Failure("An error occurred during passkey sign-in. Please try again.");
             }
         }
 

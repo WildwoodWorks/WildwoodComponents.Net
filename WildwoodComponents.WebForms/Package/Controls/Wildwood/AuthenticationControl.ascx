@@ -96,6 +96,22 @@
                     </div>
                 </div>
 
+                <% if (PasskeySignInEnabled) { %>
+                <%-- Hidden until authentication.js confirms the browser supports WebAuthn. The
+                     hidden attribute sits on a plain wrapper: Bootstrap's d-grid is !important. --%>
+                <div id="ww-passkey-signin-group" hidden>
+                    <div class="mb-3 d-grid">
+                        <button type="button" class="btn btn-outline-primary" id="ww-passkey-signin"
+                                data-ww-passkey-signin="">
+                            <span class="ww-btn-text">Sign in with Passkey</span>
+                            <span class="ww-btn-spinner" style="display:none;">
+                                <span class="ww-spinner"></span> Waiting for your passkey...
+                            </span>
+                        </button>
+                    </div>
+                </div>
+                <% } %>
+
                 <% if (ExternalProviders.Count > 0) { %>
                 <hr />
                 <p class="text-center text-muted mb-3">Or sign in with</p>

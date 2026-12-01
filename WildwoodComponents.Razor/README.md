@@ -1115,7 +1115,7 @@ your app** (`data-proxy-url`), never to WildwoodAPI directly, so the Bearer toke
 server. The proxy forwards to `IWildwoodAuthService`, registered for you by
 `AddWildwoodComponentsRazor`.
 
-Six routes, all `POST`:
+Eight routes, all `POST`:
 
 | Path (relative to the proxy base) | Forwards to | Notes |
 |-----------------------------------|-------------|-------|
@@ -1125,6 +1125,46 @@ Six routes, all `POST`:
 | `/forgot-password`                | `ForgotPasswordAsync` | Emails a **temporary password**, not a reset link. Always answer the same way, so the response cannot reveal who has an account |
 | `/two-factor-verify`              | `VerifyTwoFactorAsync` | Can also answer `requiresPasswordReset` — see below |
 | `/reset-password`                 | `ResetPasswordAsync` | The forced reset. Authenticated by the session the temporary-password sign-in established |
+| `/passkey-options`                | `GetPasskeyAuthenticationOptionsAsync` | Starts a passkey sign-in. Answer `{ success: true, options }` with the API's options unchanged (below) |
+| `/passkey-verify`                 | `VerifyPasskeyAuthenticationAsync` | Finishes it. Answer exactly as `/login` does |
+
+### Passkey sign-in
+
+`<vc:authentication>` shows **Sign in with Passkey** (`data-ww-passkey-signin`) when passkeys are
+enabled for the app (`IsPasskeyEnabledAsync`) and the browser supports WebAuthn; pass
+`show-passkey-sign-in="false"` to hide it. The script asks `/passkey-options` for the challenge,
+runs the browser's passkey prompt, and posts the assertion to `/passkey-verify` with the options'
+`sessionId`. The API checks the assertion against the challenge that session issued, so the
+browser cannot pick someone else's. A dismissed prompt shows no error.
+
+`VerifyPasskeyAuthenticationAsync` stores the tokens the way `LoginAsync` does, so `/passkey-verify`
+is `/login` with a different first line:
+
+```csharp
+// POST {proxy}/passkey-options
+[HttpPost("passkey-options")]
+public async Task<IActionResult> PasskeyOptions()
+{
+    var options = await _auth.GetPasskeyAuthenticationOptionsAsync();
+    if (options == null)
+        return Ok(new { success = false, message = "Passkey sign-in is not available right now." });
+
+    return Ok(new { success = true, options = JsonDocument.Parse(options).RootElement });
+}
+
+// POST {proxy}/passkey-verify
+[HttpPost("passkey-verify")]
+public async Task<IActionResult> PasskeyVerify([FromBody] PasskeyVerifyProxyRequest request)
+{
+    var result = await _auth.VerifyPasskeyAuthenticationAsync(request.Credential, request.SessionId);
+
+    // From here on, the same checks as /login: success = false with the message,
+    // requiresTwoFactor, requiresTwoFactorEnrollment, requiresPasswordReset, then your cookie.
+    if (!result.Succeeded)
+        return Ok(new { success = false, message = result.ErrorMessage });
+    // ...
+}
+```
 
 ### The response shape the script reads
 
