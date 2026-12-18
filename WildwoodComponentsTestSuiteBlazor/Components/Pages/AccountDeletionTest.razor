@@ -1,0 +1,107 @@
+@page "/test/account-deletion"
+@rendermode InteractiveServer
+@using WildwoodComponents.Blazor.Components.Account
+@using WildwoodComponents.Shared.Models
+@inject CircuitStateStorageService StateStorage
+@inject ComponentLifecycleTracker LifecycleTracker
+@inject IConfiguration Configuration
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+
+<ComponentTestPage PageTitle="Account Deletion" ComponentName="AccountDeletionComponent" IconClass="fas fa-user-slash"
+                   OnApplySettings="ApplySettings" OnResetSettings="ResetSettings">
+    <Settings>
+        <div class="mb-2">
+            <label class="form-label">Auth Token</label>
+            <input type="password" class="form-control form-control-sm" @bind="authToken" />
+        </div>
+        <div class="mb-2">
+            <label class="form-label">API Base URL</label>
+            <input class="form-control form-control-sm" @bind="apiBaseUrl" />
+        </div>
+        <p class="small text-muted mb-0">
+            Use a throwaway test account: deleting is real. The app's grace period (WildwoodAdmin, app, Account Deletion) decides
+            whether the account is scheduled or erased at once.
+        </p>
+    </Settings>
+    <Component>
+        <div style="max-width: 700px; margin: 0 auto;">
+            @if (_renderKey > 0)
+            {
+                <PendingDeletionBanner @key="_renderKey" AuthToken="@authToken" ApiBaseUrl="@apiBaseUrl" OnCancelled="HandleCancelled" />
+                <AccountDeletionComponent @key="(_renderKey + 1000)"
+                                          AuthToken="@authToken"
+                                          ApiBaseUrl="@apiBaseUrl"
+                                          OnDeletionScheduled="HandleScheduled"
+                                          OnDeletionCompleted="HandleCompleted"
+                                          OnDeletionCancelled="HandleCancelled" />
+            }
+        </div>
+    </Component>
+    <EventLog>
+        @foreach (var evt in events)
+        {
+            <div class="event-entry">
+                <span class="event-timestamp">@evt.Time.ToString("HH:mm:ss.fff")</span>
+                <span class="ms-2">@evt.Message</span>
+            </div>
+        }
+    </EventLog>
+</ComponentTestPage>
+
+@code {
+    private string authToken = "";
+    private string apiBaseUrl = "";
+    private int _renderKey = 1;
+
+    private List<EventEntry> events = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        apiBaseUrl = Configuration["WildwoodAPI:BaseUrl"] ?? "https://localhost:7046/api";
+        authToken = await StateStorage.GetItemAsync("wildwood_auth_token") ?? "";
+        LifecycleTracker.TrackInitialized("AccountDeletionComponent");
+        AddEvent("AccountDeletionComponent initialized");
+    }
+
+    private void ApplySettings()
+    {
+        _renderKey++; // re-create the components so they reload with the new settings
+        AddEvent($"Settings applied - API: {apiBaseUrl}, Token: {(string.IsNullOrEmpty(authToken) ? "(empty)" : "(set)")}");
+        StateHasChanged();
+    }
+
+    private void ResetSettings()
+    {
+        apiBaseUrl = Configuration["WildwoodAPI:BaseUrl"] ?? "https://localhost:7046/api";
+        authToken = "";
+        _renderKey++;
+        AddEvent("Settings reset to defaults");
+        StateHasChanged();
+    }
+
+    private void HandleScheduled(AccountDeletionResult result)
+    {
+        LifecycleTracker.TrackCallback("AccountDeletionComponent", "OnDeletionScheduled", result.RequestId);
+        AddEvent($"Deletion scheduled for {result.ScheduledFor:u} (request {result.RequestId}). The user is now signed out everywhere.");
+    }
+
+    private void HandleCompleted(AccountDeletionResult result)
+    {
+        LifecycleTracker.TrackCallback("AccountDeletionComponent", "OnDeletionCompleted", result.ErasureReference ?? "");
+        AddEvent($"Account erased. Erasure reference {result.ErasureReference}.");
+    }
+
+    private void HandleCancelled()
+    {
+        LifecycleTracker.TrackCallback("AccountDeletionComponent", "OnDeletionCancelled");
+        AddEvent("Deletion cancelled.");
+    }
+
+    private void AddEvent(string message)
+    {
+        events.Insert(0, new EventEntry(DateTime.Now, message));
+        if (events.Count > 100) events.RemoveAt(events.Count - 1);
+    }
+
+    private record EventEntry(DateTime Time, string Message);
+}

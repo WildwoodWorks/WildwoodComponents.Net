@@ -530,6 +530,21 @@ namespace WildwoodComponents.Blazor.Extensions
                 passkeyService.SetApiBaseUrl(options.BaseUrl ?? "");
                 return passkeyService;
             });
+            // Account deletion and data export (GDPR) for the signed-in user
+            services.AddScoped<WildwoodComponents.Blazor.Services.IAccountDeletionService>(serviceProvider =>
+            {
+                var httpClient = serviceProvider.GetService<IHttpClientFactory>()?.CreateClient(WildwoodHttpClientName) ?? new HttpClient();
+                if (!string.IsNullOrEmpty(options.ApiKey) && !httpClient.DefaultRequestHeaders.Contains("X-API-Key"))
+                {
+                    httpClient.DefaultRequestHeaders.Add("X-API-Key", options.ApiKey);
+                }
+
+                var logger = serviceProvider.GetService<ILoggerFactory>()?.CreateLogger<WildwoodComponents.Blazor.Services.AccountDeletionService>()
+                             ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<WildwoodComponents.Blazor.Services.AccountDeletionService>.Instance;
+                var accountService = new WildwoodComponents.Blazor.Services.AccountDeletionService(httpClient, logger);
+                accountService.SetApiBaseUrl(options.BaseUrl ?? "");
+                return accountService;
+            });
 
             // Register Disclaimer service if available
             try
