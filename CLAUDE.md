@@ -73,8 +73,8 @@ dotnet run --project WildwoodComponentsTestSuiteBlazor      # Run test suite
 
 Internal shared library — not intended for direct consumption by end users.
 
-- **Models/**: `AppTierModels`, `WildwoodAuthModels`, `WildwoodAIModels`, `PaymentProviderModels`, `DisclaimerModels`, `FlowModels`, `TwoFactorSettingsModels`
-- **Utilities/**: `FormatHelpers`, `TokenExpiryParser`, `SessionConstants`
+- **Models/**: `AppTierModels`, `WildwoodAuthModels`, `WildwoodAIModels`, `PaymentProviderModels`, `DisclaimerModels`, `FlowModels`, `TwoFactorSettingsModels`, `AccountDeletionModels` (incl. `ErasureWebhookEvent`)
+- **Utilities/**: `FormatHelpers`, `TokenExpiryParser`, `SessionConstants`, `ErasureWebhookVerifier` (verify Wildwood's signed `user.erased` event in a .NET backend before erasing the app's own data for that user)
 
 ## WildwoodComponents.Blazor
 
