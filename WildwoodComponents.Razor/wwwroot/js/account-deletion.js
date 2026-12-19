@@ -105,6 +105,11 @@
                         var ref = q('[data-ww-erasure-reference]');
                         if (ref) ref.textContent = r.data.erasureReference || '';
                         state('erased');
+                    } else if (r.data.status === 'Processing') {
+                        // Immediate erasure that hit a temporary problem: the platform retries it.
+                        show(true, "Your account is being deleted. This can take a few minutes, and we'll email you when it's done.");
+                        refresh();
+                        return;
                     } else {
                         var when = q('[data-ww-scheduled-for]');
                         if (when && r.data.scheduledFor) when.textContent = new Date(r.data.scheduledFor).toLocaleDateString();

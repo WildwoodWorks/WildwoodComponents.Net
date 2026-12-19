@@ -40,8 +40,10 @@ public class WildwoodAccountProxyController : ControllerBase
     {
         var response = await _service.ForwardAsync(HttpMethod.Post, "account/deletion",
             new { password = request?.Password, emailCode = request?.EmailCode });
-        if (response.StatusCode == StatusCodes.Status200OK)
-            _sessionManager.ClearTokens(); // the API ended every session; mirror it locally
+        // The API ends every session when it schedules or completes the deletion. An immediate erasure
+        // that could not finish comes back Processing with the sessions intact, so the user stays signed in.
+        if (response.StatusCode == StatusCodes.Status200OK && !IsProcessing(response.Content))
+            _sessionManager.ClearTokens();
         return Relay(response);
     }
 
@@ -55,6 +57,22 @@ public class WildwoodAccountProxyController : ControllerBase
         if (response.StatusCode == StatusCodes.Status200OK)
             return File(response.Content, response.ContentType, response.FileName ?? $"account-export-{DateTime.UtcNow:yyyy-MM-dd}.json");
         return Relay(response);
+    }
+
+    internal static bool IsProcessing(byte[] content)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(content);
+            return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("status", out var status)
+                && status.ValueKind == System.Text.Json.JsonValueKind.String
+                && status.GetString() == "Processing";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Relays the API's status, content type and body unchanged (bodies here are small JSON).</summary>
