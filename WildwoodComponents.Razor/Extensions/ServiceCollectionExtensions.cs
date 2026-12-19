@@ -281,6 +281,16 @@ public static class ServiceCollectionExtensions
             return new WildwoodNotificationInboxService(httpClient, sessionManager, logger);
         });
 
+        // Account deletion and data export (GDPR) for the signed-in user; backs the
+        // /api/wildwood-account proxy that the AccountDeletion ViewComponent calls.
+        services.AddScoped<IWildwoodAccountService>(sp =>
+        {
+            var httpClient = sp.GetRequiredService<IHttpClientFactory>().CreateClient("WildwoodAPI");
+            var sessionManager = sp.GetRequiredService<IWildwoodSessionManager>();
+            var logger = sp.GetRequiredService<ILogger<WildwoodAccountService>>();
+            return new WildwoodAccountService(httpClient, sessionManager, logger);
+        });
+
         // Consent service (anonymous endpoints; the ConsentBanner client engine calls them directly,
         // this is provided for parity and same-origin proxy scenarios).
         services.AddScoped<IWildwoodConsentService>(sp =>

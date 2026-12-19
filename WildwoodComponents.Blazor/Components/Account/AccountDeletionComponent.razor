@@ -1,0 +1,104 @@
+@using WildwoodComponents.Blazor.Components.Base
+@using WildwoodComponents.Shared.Models
+@inherits BaseWildwoodComponent
+
+@* Delete my account (GDPR Art. 17) and download my data (Art. 15/20). Logic in AccountDeletionComponent.razor.cs. *@
+<div class="@GetRootCssClasses() ww-account-deletion" data-ww-account-deletion>
+    @if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <div class="alert alert-danger" role="alert" data-ww-account-deletion-error>@ErrorMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(_successMessage))
+    {
+        <div class="alert alert-success" role="status" data-ww-account-deletion-success>@_successMessage</div>
+    }
+
+    @if (_status == null)
+    {
+        @if (IsLoading)
+        {
+            <div class="text-center py-3">
+                <div class="spinner-border spinner-border-sm" role="status"><span class="visually-hidden">Loading</span></div>
+            </div>
+        }
+    }
+    else if (_erased)
+    {
+        <div data-ww-account-deletion-state="erased">
+            @if (_erasureReference != null)
+            {
+                <p class="mb-1">Your account and personal data have been deleted.</p>
+                <p class="mb-0">Erasure reference: <code data-ww-erasure-reference>@_erasureReference</code>. Keep it if you might ask about this later.</p>
+            }
+        </div>
+    }
+    else
+    {
+        @if (_status.ExportEnabled)
+        {
+            <div class="ww-account-export mb-4" data-ww-account-export>
+                <h5>Download your data</h5>
+                <p class="small mb-2">A JSON file with the personal data we hold for your account.</p>
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@IsLoading"
+                        @onclick="DownloadExport" data-ww-account-export-button>Download my data</button>
+            </div>
+        }
+
+        <div class="ww-account-delete" data-ww-account-delete>
+            <h5>Delete your account</h5>
+
+            @if (_status.Pending != null)
+            {
+                <div data-ww-account-deletion-state="scheduled">
+                    <p>Your account is scheduled for deletion on <strong>@FormatDate(_status.Pending.ScheduledFor)</strong>. Until then you can change your mind.</p>
+                    <button type="button" class="btn btn-outline-primary" disabled="@IsLoading"
+                            @onclick="CancelDeletion" data-ww-account-deletion-cancel>Keep my account</button>
+                </div>
+            }
+            else if (!_status.Enabled)
+            {
+                <p class="mb-0" data-ww-account-deletion-state="disabled">
+                    To delete your account, contact the app's support team.
+                </p>
+            }
+            else
+            {
+                <div data-ww-account-deletion-state="ready">
+                    <p class="small">@DeletionExplanation</p>
+
+                    @if (_status.Confirmation == AccountDeletionConfirmation.Password)
+                    {
+                        <div class="mb-2">
+                            <label class="form-label" for="@($"{ComponentId}-password")">Password</label>
+                            <input id="@($"{ComponentId}-password")" type="password" class="form-control" autocomplete="current-password"
+                                   @bind="_password" @bind:event="oninput" data-ww-account-deletion-password />
+                        </div>
+                    }
+                    else if (_status.Confirmation == AccountDeletionConfirmation.EmailCode)
+                    {
+                        <div class="mb-2">
+                            <p class="small mb-1">We'll email you a code to confirm.</p>
+                            <button type="button" class="btn btn-outline-secondary btn-sm mb-2" disabled="@IsLoading"
+                                    @onclick="SendCode" data-ww-account-deletion-send-code>@(_codeSent ? "Send a new code" : "Email me a code")</button>
+                            @if (_codeSent)
+                            {
+                                <label class="form-label d-block" for="@($"{ComponentId}-code")">Code</label>
+                                <input id="@($"{ComponentId}-code")" type="text" inputmode="numeric" autocomplete="one-time-code" class="form-control"
+                                       @bind="_emailCode" @bind:event="oninput" data-ww-account-deletion-code />
+                            }
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <label class="form-label" for="@($"{ComponentId}-confirm")">Type <code>DELETE</code> to confirm</label>
+                        <input id="@($"{ComponentId}-confirm")" type="text" class="form-control" autocomplete="off"
+                               @bind="_confirmText" @bind:event="oninput" data-ww-account-deletion-confirm />
+                    </div>
+
+                    <button type="button" class="btn btn-danger" disabled="@(!CanSubmit)"
+                            @onclick="RequestDeletion" data-ww-account-deletion-submit>Delete my account</button>
+                </div>
+            }
+        </div>
+    }
+</div>

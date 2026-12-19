@@ -118,6 +118,12 @@ public class WildwoodAuthenticateResponse
     public List<TwoFactorMethodInfo>? AvailableTwoFactorMethods { get; set; }
     public string? DefaultTwoFactorMethod { get; set; }
     public int? TwoFactorSessionExpiresIn { get; set; }
+
+    /// <summary>
+    /// Set when this account is scheduled for deletion. Signing in does not cancel it: show the date
+    /// and offer cancellation (PendingDeletionBanner, or DELETE api/account/deletion).
+    /// </summary>
+    public PendingDeletion? PendingDeletion { get; set; }
 }
 
 /// <summary>
