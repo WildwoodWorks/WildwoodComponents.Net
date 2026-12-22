@@ -1,0 +1,16 @@
+@using WildwoodComponents.Blazor.Components.Base
+@inherits BaseWildwoodComponent
+
+@* Shown only while the signed-in user's account is scheduled for deletion. Put it in the layout. *@
+@if (_pending != null)
+{
+    <div class="@GetRootCssClasses() ww-pending-deletion alert alert-warning d-flex flex-wrap align-items-center gap-2" role="status" data-ww-pending-deletion>
+        <span>Your account is scheduled for deletion on <strong>@FormatDate(_pending.ScheduledFor)</strong>.</span>
+        <button type="button" class="btn btn-sm btn-outline-dark ms-auto" disabled="@IsLoading"
+                @onclick="Cancel" data-ww-pending-deletion-cancel>Keep my account</button>
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <span class="w-100 small text-danger" data-ww-pending-deletion-error>@ErrorMessage</span>
+        }
+    </div>
+}

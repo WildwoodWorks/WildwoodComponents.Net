@@ -36,6 +36,7 @@ WildwoodComponents exists across multiple platforms. **When a component is added
 | Notifications | NotificationComponent | NotificationViewComponent | notificationService | NotificationComponent | -- | -- |
 | Notification Toast | NotificationToastComponent | NotificationToastViewComponent | (via notificationService) | -- | -- | -- |
 | 2FA Settings | TwoFactorSettingsComponent | TwoFactorSettingsViewComponent | twoFactorService | TwoFactorSettingsComponent | -- | -- |
+| Account Deletion + Data Export (GDPR) | AccountDeletionComponent + PendingDeletionBanner (IAccountDeletionService) | AccountDeletionViewComponent + WildwoodAccountProxyController (`api/wildwood-account`) | -- (pending: account service) | -- (pending) | -- (pending) | -- (pending: user.erased verifier) |
 | Token Registration | TokenRegistrationComponent | TokenRegistrationViewComponent | (via authService) | TokenRegistrationComponent | -- | -- |
 | App Tier | AppTierComponent | AppTierViewComponent | appTierService | AppTierComponent | -- | -- |
 | Pricing Display | PricingDisplayComponent | PricingDisplayViewComponent | (via appTierService) | -- | -- | -- |

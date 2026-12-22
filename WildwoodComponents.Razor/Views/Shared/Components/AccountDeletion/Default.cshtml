@@ -1,0 +1,98 @@
+@using WildwoodComponents.Razor.Models
+@using WildwoodComponents.Shared.Models
+@model AccountDeletionViewModel
+
+@{
+    var cid = Model.ComponentId;
+    var status = Model.Status;
+}
+
+<div id="ww-account-deletion-@cid"
+     class="ww-account-deletion"
+     data-ww-account-deletion
+     data-proxy-url="@Model.ProxyBaseUrl"
+     data-signed-out-url="@Model.SignedOutUrl"
+     data-confirmation="@(status?.Confirmation ?? AccountDeletionConfirmation.Password)">
+
+    <div class="ww-alert" data-ww-account-message style="display:none;" role="status"></div>
+
+    @if (status == null)
+    {
+        <p class="mb-0">Your account settings could not be loaded. Sign in again and reload the page.</p>
+    }
+    else
+    {
+        @if (status.ExportEnabled)
+        {
+            <section class="ww-account-export mb-4" data-ww-account-export>
+                <h5>Download your data</h5>
+                <p class="small mb-2">A JSON file with the personal data we hold for your account.</p>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-ww-account-export-button>Download my data</button>
+            </section>
+        }
+
+        <section class="ww-account-delete" data-ww-account-delete>
+            <h5>Delete your account</h5>
+
+            <div data-ww-account-deletion-state="scheduled" style="@(status.Pending == null ? "display:none;" : "")">
+                <p>
+                    Your account is scheduled for deletion on
+                    <strong data-ww-scheduled-for data-utc="@(status.Pending?.ScheduledFor.ToString("o"))">@(status.Pending?.ScheduledFor.ToString("D"))</strong>.
+                    Until then you can change your mind.
+                </p>
+                <button type="button" class="btn btn-outline-primary" data-ww-account-deletion-cancel>Keep my account</button>
+            </div>
+
+            @if (!status.Enabled)
+            {
+                <p class="mb-0" data-ww-account-deletion-state="disabled">To delete your account, contact the app's support team.</p>
+            }
+            else
+            {
+                <div data-ww-account-deletion-state="ready" style="@(status.Pending != null ? "display:none;" : "")">
+                    <p class="small">
+                        @if (status.GracePeriodDays <= 0)
+                        {
+                            <text>This deletes your account and your personal data right away. It cannot be undone.</text>
+                        }
+                        else
+                        {
+                            <text>You'll be signed out everywhere, and your account and personal data will be deleted in @status.GracePeriodDays day@(status.GracePeriodDays == 1 ? "" : "s"). Sign back in before then to keep your account.</text>
+                        }
+                    </p>
+
+                    @if (status.Confirmation == AccountDeletionConfirmation.Password)
+                    {
+                        <div class="mb-2">
+                            <label class="form-label" for="ww-ad-password-@cid">Password</label>
+                            <input id="ww-ad-password-@cid" type="password" class="form-control" autocomplete="current-password" data-ww-account-deletion-password />
+                        </div>
+                    }
+                    else if (status.Confirmation == AccountDeletionConfirmation.EmailCode)
+                    {
+                        <div class="mb-2">
+                            <p class="small mb-1">We'll email you a code to confirm.</p>
+                            <button type="button" class="btn btn-outline-secondary btn-sm mb-2" data-ww-account-deletion-send-code>Email me a code</button>
+                            <div data-ww-account-deletion-code-row style="display:none;">
+                                <label class="form-label d-block" for="ww-ad-code-@cid">Code</label>
+                                <input id="ww-ad-code-@cid" type="text" inputmode="numeric" autocomplete="one-time-code" class="form-control" data-ww-account-deletion-code />
+                            </div>
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <label class="form-label" for="ww-ad-confirm-@cid">Type <code>DELETE</code> to confirm</label>
+                        <input id="ww-ad-confirm-@cid" type="text" class="form-control" autocomplete="off" data-ww-account-deletion-confirm />
+                    </div>
+
+                    <button type="button" class="btn btn-danger" disabled data-ww-account-deletion-submit>Delete my account</button>
+                </div>
+            }
+
+            <div data-ww-account-deletion-state="erased" style="display:none;">
+                <p class="mb-1">Your account and personal data have been deleted.</p>
+                <p class="mb-0">Erasure reference: <code data-ww-erasure-reference></code>. Keep it if you might ask about this later.</p>
+            </div>
+        </section>
+    }
+</div>

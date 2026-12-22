@@ -1,0 +1,31 @@
+/* AccountDeletion ViewComponent. Colors come from the shared --ww-* variables. */
+.ww-account-deletion {
+    color: var(--ww-text-primary, #212529);
+}
+
+.ww-account-deletion section + section {
+    border-top: 1px solid var(--ww-border-color, #dee2e6);
+    padding-top: 1rem;
+}
+
+.ww-account-deletion .ww-alert {
+    border-radius: var(--ww-border-radius-sm, 0.25rem);
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.ww-account-deletion .ww-alert-success {
+    background: var(--ww-success-bg, #d1e7dd);
+    color: var(--ww-success, #0f5132);
+}
+
+.ww-account-deletion .ww-alert-danger {
+    background: var(--ww-danger-bg, #f8d7da);
+    color: var(--ww-danger, #842029);
+}
+
+.ww-account-deletion .btn-danger {
+    background: var(--ww-danger, #dc3545);
+    border-color: var(--ww-danger, #dc3545);
+    color: var(--ww-btn-primary-text, #ffffff);
+}
