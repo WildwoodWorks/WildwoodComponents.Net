@@ -88,6 +88,10 @@ public partial class AuthenticationComponent
     /// </summary>
     private async Task HandlePasskeyLogin()
     {
+        // The button only renders once availability is known, but the same race applies if it is
+        // ever reached earlier: initialization would clear this attempt's error (Readiness.cs).
+        if (!_initializationComplete) return;
+
         _successMessage = "";
         ClearError();
         ClearNewSignupMark();

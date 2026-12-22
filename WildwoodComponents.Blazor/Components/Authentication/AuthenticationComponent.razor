@@ -411,7 +411,7 @@
                         }
 
                         <div class="form-group">
-                            <button type="submit" class="btn btn-primary btn-block">
+                            <button type="submit" class="btn btn-primary btn-block" disabled="@IsSignInDisabled">
                                 @if (IsLoading)
                                 {
                                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -740,6 +740,9 @@
 
     private async Task HandleSubmit()
     {
+        // Enter-key or programmatic submits bypass the disabled button (AuthenticationComponent.Readiness.cs).
+        if (!_initializationComplete) return;
+
         // Clear any previous messages
         _successMessage = "";
         ClearError();
