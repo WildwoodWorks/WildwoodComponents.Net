@@ -79,7 +79,8 @@ public class AccountDeletionComponentTests : IDisposable
         Assert.Equal("hunter2", sentPassword);
         Assert.Equal("req-1", raised?.RequestId);
         cut.WaitForElement("[data-ww-account-deletion-state='scheduled']");
-        Assert.Contains("Keep my account", cut.Markup);
+        // Every session is revoked by now, so cancelling here could only be refused.
+        Assert.Empty(cut.FindAll("[data-ww-account-deletion-cancel]"));
     }
 
     [Fact]
@@ -91,6 +92,7 @@ public class AccountDeletionComponentTests : IDisposable
         var raised = false;
         var cut = Render(cancelled: () => raised = true);
 
+        Assert.NotNull(cut.Find("[data-ww-account-deletion-state='pending']"));
         cut.Find("[data-ww-account-deletion-cancel]").Click();
 
         Assert.True(cancelCalled);

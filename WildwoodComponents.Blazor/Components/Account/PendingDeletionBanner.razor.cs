@@ -12,11 +12,12 @@ namespace WildwoodComponents.Blazor.Components.Account
     /// A banner for the app's layout that appears only while the signed-in user's account is
     /// scheduled for deletion, with a "Keep my account" button. Signing in does not cancel a
     /// deletion, so without this the user has no reminder. Pass <see cref="Pending"/> from the
-    /// sign-in response (WildwoodAuthenticateResponse.PendingDeletion) to skip the status call.
+    /// sign-in response (AuthenticationResponse.PendingDeletion) to skip the status call.
     /// </summary>
     public partial class PendingDeletionBanner : BaseWildwoodComponent
     {
         [Inject] private IAccountDeletionService AccountService { get; set; } = default!;
+        [Inject] private IServiceProvider Services { get; set; } = default!;
 
         [Parameter] public string? AuthToken { get; set; }
         [Parameter] public string? ApiBaseUrl { get; set; }
@@ -60,6 +61,7 @@ namespace WildwoodComponents.Blazor.Components.Account
             {
                 await AccountService.CancelAsync();
                 _pending = null;
+                await AccountDeletionComponent.ClearSessionPendingDeletionAsync(Services);
                 await OnCancelled.InvokeAsync();
             }, "Cancelling the deletion");
         }

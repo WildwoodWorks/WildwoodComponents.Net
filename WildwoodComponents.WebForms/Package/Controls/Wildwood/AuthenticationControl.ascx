@@ -109,6 +109,7 @@
                             </span>
                         </button>
                     </div>
+                    <p class="small mb-3" role="status" data-ww-passkey-note="unfinished" hidden>Passkey sign-in did not finish. If this device has no passkey yet, sign in another way, then add one from your account settings.</p>
                 </div>
                 <% } %>
 

@@ -129,6 +129,13 @@ public interface IWildwoodSessionManager : IDisposable
 
     /// <summary>The restriction was lifted: a refreshed token no longer carries it.</summary>
     event EventHandler? TwoFactorEnrollmentCompleted { add { } remove { } }
+
+    /// <summary>
+    /// The user kept their account: drops <see cref="AuthenticationResponse.PendingDeletion"/> from the
+    /// current session and its stored copies, so a banner that reads it stays gone after a reload.
+    /// JS <c>session.clearPendingDeletion()</c>.
+    /// </summary>
+    Task ClearPendingDeletionAsync() => Task.CompletedTask;
 }
 
 /// <summary>
@@ -731,6 +738,35 @@ public class WildwoodSessionManager : IWildwoodSessionManager
         }
 
         return !_enrollmentPending;
+    }
+
+    public async Task ClearPendingDeletionAsync()
+    {
+        // Wait out a refresh in flight: its response may still carry the deletion, and writing beside it
+        // could put an older token back into storage.
+        var acquired = await _refreshSemaphore.WaitAsync(TimeSpan.FromSeconds(10));
+        try
+        {
+            var user = _currentUser;
+            if (user?.PendingDeletion == null) return;
+            user.PendingDeletion = null;
+            await _localStorage.SetItemAsync(SessionConstants.AuthData, user);
+            // AuthenticationService keeps its own copy of the same response.
+            var stored = await _localStorage.GetItemAsync<AuthenticationResponse>(WildwoodStorageKeys.User);
+            if (stored?.PendingDeletion != null)
+            {
+                stored.PendingDeletion = null;
+                await _localStorage.SetItemAsync(WildwoodStorageKeys.User, stored);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to persist the cleared pending deletion");
+        }
+        finally
+        {
+            if (acquired) _refreshSemaphore.Release();
+        }
     }
 
     #endregion

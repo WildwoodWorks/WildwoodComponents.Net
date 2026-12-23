@@ -83,8 +83,12 @@
         messageEl.style.display = 'block';
     }
 
+    // Absent from a host's older copy of the markup.
+    const passkeyNote = component.querySelector('[data-ww-passkey-note="unfinished"]');
+
     function hideMessage() {
         messageEl.style.display = 'none';
+        if (passkeyNote) passkeyNote.hidden = true;
     }
 
     // ===== Loading state =====
@@ -289,8 +293,12 @@
                 try {
                     credential = await getPasskeyAssertion(started.options);
                 } catch (ceremonyError) {
-                    // The user dismissed the prompt (or it timed out): nothing failed, say nothing.
-                    if (ceremonyError && (ceremonyError.name === 'NotAllowedError' || ceremonyError.name === 'AbortError')) return;
+                    // The user dismissed the prompt (or it timed out): nothing failed, so no error. A device
+                    // with no passkey for the site only offers phones and security keys, so say how to add one.
+                    if (ceremonyError && (ceremonyError.name === 'NotAllowedError' || ceremonyError.name === 'AbortError')) {
+                        if (passkeyNote) passkeyNote.hidden = false;
+                        return;
+                    }
                     throw ceremonyError;
                 }
 

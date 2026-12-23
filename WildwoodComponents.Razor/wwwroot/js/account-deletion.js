@@ -1,10 +1,32 @@
-// AccountDeletion ViewComponent: delete my account (GDPR Art. 17) and download my data (Art. 15/20).
+// AccountDeletion ViewComponent: delete my account (GDPR Art. 17) and download my data (Art. 15/20),
+// and the PendingDeletionBanner ViewComponent's "Keep my account" button.
 // Talks only to the same-origin proxy (data-proxy-url, default /api/wildwood-account), which keeps
 // the user's token on the server. API messages are written with textContent, never as HTML.
 (function () {
     'use strict';
 
     var CONFIRM_WORD = 'DELETE';
+
+    function call(proxy, method, path, body) {
+        return fetch(proxy + path, {
+            method: method,
+            credentials: 'same-origin',
+            headers: body ? { 'Content-Type': 'application/json' } : {},
+            body: body ? JSON.stringify(body) : undefined
+        }).then(function (r) {
+            return r.text().then(function (t) {
+                var data = {};
+                try { data = t ? JSON.parse(t) : {}; } catch (e) { data = {}; }
+                return { ok: r.ok, status: r.status, data: data };
+            });
+        }).catch(function () {
+            return { ok: false, status: 0, data: { message: 'The service could not be reached. Try again shortly.' } };
+        });
+    }
+
+    function messageOf(result, fallback) {
+        return (result.data && (result.data.message || result.data.title)) || fallback;
+    }
 
     function init(root) {
         if (root.__wwAccountDeletionReady) return;
@@ -24,31 +46,13 @@
         }
 
         function state(name) {
-            ['ready', 'scheduled', 'erased'].forEach(function (s) {
+            ['ready', 'pending', 'scheduled', 'erased', 'disabled'].forEach(function (s) {
                 var el = q('[data-ww-account-deletion-state="' + s + '"]');
                 if (el) el.style.display = s === name ? '' : 'none';
             });
-        }
-
-        function call(method, path, body) {
-            return fetch(proxy + path, {
-                method: method,
-                credentials: 'same-origin',
-                headers: body ? { 'Content-Type': 'application/json' } : {},
-                body: body ? JSON.stringify(body) : undefined
-            }).then(function (r) {
-                return r.text().then(function (t) {
-                    var data = {};
-                    try { data = t ? JSON.parse(t) : {}; } catch (e) { data = {}; }
-                    return { ok: r.ok, status: r.status, data: data };
-                });
-            }).catch(function () {
-                return { ok: false, status: 0, data: { message: 'The service could not be reached. Try again shortly.' } };
-            });
-        }
-
-        function messageOf(result, fallback) {
-            return (result.data && (result.data.message || result.data.title)) || fallback;
+            // Signed out from here on, so a download could only be refused.
+            var exportSection = q('[data-ww-account-export]');
+            if (exportSection && (name === 'scheduled' || name === 'erased')) exportSection.style.display = 'none';
         }
 
         var password = q('[data-ww-account-deletion-password]');
@@ -70,7 +74,7 @@
         if (sendCode) {
             sendCode.addEventListener('click', function () {
                 sendCode.disabled = true;
-                call('POST', '/deletion/code').then(function (r) {
+                call(proxy, 'POST', '/deletion/code').then(function (r) {
                     sendCode.disabled = false;
                     if (r.ok) {
                         codeSent = true;
@@ -90,7 +94,7 @@
             submit.addEventListener('click', function () {
                 if (!canSubmit()) return;
                 submit.disabled = true;
-                call('POST', '/deletion', {
+                call(proxy, 'POST', '/deletion', {
                     password: password ? password.value : null,
                     emailCode: code ? code.value.trim() : null
                 }).then(function (r) {
@@ -126,10 +130,10 @@
         if (cancel) {
             cancel.addEventListener('click', function () {
                 cancel.disabled = true;
-                call('DELETE', '/deletion').then(function (r) {
+                call(proxy, 'DELETE', '/deletion').then(function (r) {
                     cancel.disabled = false;
                     if (r.ok) {
-                        state('ready');
+                        state(q('[data-ww-account-deletion-state="ready"]') ? 'ready' : 'disabled');
                         show(true, 'Your account will not be deleted.');
                         root.dispatchEvent(new CustomEvent('ww-account-deletion-cancelled', { bubbles: true }));
                     } else {
@@ -169,8 +173,33 @@
         }
     }
 
+    function initBanner(banner) {
+        if (banner.__wwPendingDeletionReady) return;
+        banner.__wwPendingDeletionReady = true;
+
+        var proxy = banner.getAttribute('data-proxy-url') || '/api/wildwood-account';
+        var cancel = banner.querySelector('[data-ww-pending-deletion-cancel]');
+        var error = banner.querySelector('[data-ww-pending-deletion-error]');
+        if (!cancel) return;
+        cancel.addEventListener('click', function () {
+            cancel.disabled = true;
+            if (error) error.hidden = true;
+            call(proxy, 'DELETE', '/deletion').then(function (r) {
+                cancel.disabled = false;
+                if (r.ok) {
+                    banner.dispatchEvent(new CustomEvent('ww-account-deletion-cancelled', { bubbles: true }));
+                    banner.remove();
+                } else if (error) {
+                    error.textContent = messageOf(r, 'The deletion could not be cancelled.');
+                    error.hidden = false;
+                }
+            });
+        });
+    }
+
     function initAll() {
         document.querySelectorAll('[data-ww-account-deletion]').forEach(init);
+        document.querySelectorAll('[data-ww-pending-deletion]').forEach(initBanner);
     }
 
     if (typeof document !== 'undefined') {

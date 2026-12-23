@@ -1,0 +1,8 @@
+@using WildwoodComponents.Razor.Models
+@model PendingDeletionBannerViewModel
+
+<div class="ww-pending-deletion" role="status" data-ww-pending-deletion data-proxy-url="@Model.ProxyBaseUrl">
+    <span>Your account is scheduled for deletion on <strong>@Model.Pending.ScheduledFor.ToString("D")</strong>.</span>
+    <button type="button" class="btn btn-sm btn-outline-dark ms-auto" data-ww-pending-deletion-cancel>Keep my account</button>
+    <span class="ww-pending-deletion-error small" role="alert" data-ww-pending-deletion-error hidden></span>
+</div>
