@@ -442,6 +442,13 @@
                                 <i class="fas fa-fingerprint"></i>
                                 Sign in with Passkey
                             </button>
+                            @if (_passkeySignInUnfinished)
+                            {
+                                <p class="small mb-0" role="status" data-ww-passkey-note="unfinished">
+                                    Passkey sign-in did not finish. If this device has no passkey yet, sign in another way,
+                                    then add one from your account settings.
+                                </p>
+                            }
                         }
 
                         @foreach (var provider in _availableProviders?.Where(p => IsProviderAllowed(p) && !p.Name.Equals("Passkey", StringComparison.OrdinalIgnoreCase)) ?? Enumerable.Empty<AuthProvider>())
@@ -745,6 +752,7 @@
 
         // Clear any previous messages
         _successMessage = "";
+        _passkeySignInUnfinished = false;
         ClearError();
         
         // Manual validation for login

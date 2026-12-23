@@ -96,7 +96,7 @@
                 </ul>
             }
 
-            @if (_browserSupported)
+            @if (_browserSupported == true)
             {
                 <div class="d-flex gap-2 align-items-end">
                     <div class="flex-grow-1">
@@ -109,7 +109,7 @@
                     </button>
                 </div>
             }
-            else
+            else if (_browserSupported == false)
             {
                 <p class="mb-0" data-ww-passkey-notice="browser-unsupported">This browser cannot create passkeys.</p>
             }
@@ -128,7 +128,8 @@
     private List<UserPasskey> _passkeys = new();
     private bool _loaded;
     private bool _appEnabled;
-    private bool _browserSupported;
+    /// <summary>Null until the browser has been asked, which happens after the first render.</summary>
+    private bool? _browserSupported;
     private string? _successMessage;
     private string? _newName;
     private string? _renamingId;
@@ -158,8 +159,8 @@
 
     protected override async Task OnComponentFirstRenderAsync()
     {
-        if (!_appEnabled)
-            return;
+        // Not conditional on _appEnabled: initialization waits on HTTP calls, so the first render normally
+        // comes before the enabled check has answered, and this hook runs only once.
         try
         {
             _browserSupported = await WebAuthnScript.EnsureLoadedAsync(JS, Navigation)
@@ -181,7 +182,11 @@
             System.Text.Json.JsonElement credential;
             try
             {
-                credential = await JS.InvokeAsync<System.Text.Json.JsonElement>("webauthnRegister", options);
+                credential = await WebAuthnScript.RunCeremonyAsync(JS, "webauthnRegister", options);
+            }
+            catch (TimeoutException ex)
+            {
+                throw new PasskeyManagementException(ex.Message, ex);
             }
             catch (JSException ex)
             {
