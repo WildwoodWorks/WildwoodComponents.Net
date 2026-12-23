@@ -147,6 +147,12 @@ namespace WildwoodComponents.Blazor.Models
         /// Only populated when RequiresDisclaimerAcceptance is true.
         /// </summary>
         public List<PendingDisclaimerModel>? PendingDisclaimers { get; set; }
+
+        /// <summary>
+        /// Set while this account is scheduled for deletion. Signing in does not cancel the deletion:
+        /// pass it to PendingDeletionBanner so the user can keep the account.
+        /// </summary>
+        public WildwoodComponents.Shared.Models.PendingDeletion? PendingDeletion { get; set; }
     }
 
     // TwoFactorMethodInfo now lives in WildwoodComponents.Shared.Models

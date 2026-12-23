@@ -60,7 +60,8 @@ are enabled for the app and the browser supports WebAuthn. Set `ShowPasskeySignI
 it in the control's markup (the control reads it during `OnInit`, so setting it from `Page_Load`
 comes too late). The shipped proxy handles both routes, `/passkey-options` and `/passkey-verify`, and finishes a
 passkey sign-in the way it finishes a password one: a two-factor challenge, required two-factor
-setup or a forced reset all hold the cookie back. A dismissed passkey prompt shows no error.
+setup or a forced reset all hold the cookie back. A dismissed passkey prompt shows a note
+(`data-ww-passkey-note="unfinished"`), not an error.
 
 The calls live on `IWildwoodPasskeySignInService`, which the shipped `WildwoodAuthService`
 implements. It is a separate interface because .NET Framework has no default interface methods:

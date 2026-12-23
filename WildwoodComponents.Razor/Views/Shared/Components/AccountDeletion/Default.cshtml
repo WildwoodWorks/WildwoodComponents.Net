@@ -34,18 +34,21 @@
         <section class="ww-account-delete" data-ww-account-delete>
             <h5>Delete your account</h5>
 
-            <div data-ww-account-deletion-state="scheduled" style="@(status.Pending == null ? "display:none;" : "")">
-                <p>
-                    Your account is scheduled for deletion on
-                    <strong data-ww-scheduled-for data-utc="@(status.Pending?.ScheduledFor.ToString("o"))">@(status.Pending?.ScheduledFor.ToString("D"))</strong>.
-                    Until then you can change your mind.
-                </p>
-                <button type="button" class="btn btn-outline-primary" data-ww-account-deletion-cancel>Keep my account</button>
-            </div>
+            @if (status.Pending != null)
+            {
+                <div data-ww-account-deletion-state="pending">
+                    <p>
+                        Your account is scheduled for deletion on
+                        <strong>@status.Pending.ScheduledFor.ToString("D")</strong>.
+                        Until then you can change your mind.
+                    </p>
+                    <button type="button" class="btn btn-outline-primary" data-ww-account-deletion-cancel>Keep my account</button>
+                </div>
+            }
 
             @if (!status.Enabled)
             {
-                <p class="mb-0" data-ww-account-deletion-state="disabled">To delete your account, contact the app's support team.</p>
+                <p class="mb-0" data-ww-account-deletion-state="disabled" style="@(status.Pending != null ? "display:none;" : "")">To delete your account, contact the app's support team.</p>
             }
             else
             {
@@ -88,6 +91,14 @@
                     <button type="button" class="btn btn-danger" disabled data-ww-account-deletion-submit>Delete my account</button>
                 </div>
             }
+
+            @* The API has ended every session, so there is no "Keep my account" here: it could only be refused. *@
+            <div data-ww-account-deletion-state="scheduled" style="display:none;">
+                <p class="mb-0">
+                    Your account will be deleted on <strong data-ww-scheduled-for></strong>. You have been signed out.
+                    Sign in again before then if you change your mind.
+                </p>
+            </div>
 
             <div data-ww-account-deletion-state="erased" style="display:none;">
                 <p class="mb-1">Your account and personal data have been deleted.</p>

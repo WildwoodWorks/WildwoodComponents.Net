@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using WildwoodComponents.Blazor.Components.Base;
 using WildwoodComponents.Blazor.Services;
@@ -12,8 +13,8 @@ namespace WildwoodComponents.Blazor.Components.Account
     /// <summary>
     /// Lets the signed-in user delete their account (GDPR Art. 17) and download a copy of their data
     /// (Art. 15 and 20). Reads the app's settings from the API: the grace period, whether the user
-    /// confirms with a password or an emailed code, and whether export is on. A scheduled deletion
-    /// shows its date and a "Keep my account" button.
+    /// confirms with a password or an emailed code, and whether export is on. A deletion that was
+    /// already scheduled when the user signed in shows its date and a "Keep my account" button.
     ///
     /// <para>After <see cref="OnDeletionScheduled"/> the user is signed out everywhere, so the host
     /// should sign out locally. After <see cref="OnDeletionCompleted"/> the account no longer exists.</para>
@@ -25,6 +26,7 @@ namespace WildwoodComponents.Blazor.Components.Account
         [Inject] private IAccountDeletionService AccountService { get; set; } = default!;
         [Inject] private IJSRuntime JS { get; set; } = default!;
         [Inject] private NavigationManager Navigation { get; set; } = default!;
+        [Inject] private IServiceProvider Services { get; set; } = default!;
 
         /// <summary>The signed-in user's access token.</summary>
         [Parameter] public string? AuthToken { get; set; }
@@ -49,6 +51,7 @@ namespace WildwoodComponents.Blazor.Components.Account
         private string? _successMessage;
         private string? _erasureReference;
         private bool _erased;
+        private PendingDeletion? _scheduled; // requested here, just now
 
         protected override async Task OnComponentInitializedAsync()
         {
@@ -112,14 +115,21 @@ namespace WildwoodComponents.Blazor.Components.Account
                 }
                 else if (string.Equals(result.Status, "Processing", StringComparison.OrdinalIgnoreCase))
                 {
-                    // An immediate erasure that hit a temporary problem: the platform retries it.
-                    _erased = true;
+                    // An immediate erasure that hit a temporary problem: the platform retries it and the
+                    // session is intact, so nothing is raised that would make the host sign the user out.
                     _successMessage = "Your account is being deleted. This can take a few minutes, and we'll email you when it's done.";
-                    await OnDeletionScheduled.InvokeAsync(result);
+                    try
+                    {
+                        _status = await AccountService.GetStatusAsync();
+                    }
+                    catch (AccountDeletionException)
+                    {
+                        // The request itself went through; the status on screen can stay as it was.
+                    }
                 }
                 else
                 {
-                    _status!.Pending = new PendingDeletion
+                    _scheduled = new PendingDeletion
                     {
                         RequestId = result.RequestId,
                         ScheduledFor = result.ScheduledFor ?? DateTime.UtcNow,
@@ -137,10 +147,15 @@ namespace WildwoodComponents.Blazor.Components.Account
             {
                 await AccountService.CancelAsync();
                 _status!.Pending = null;
+                await ClearSessionPendingDeletionAsync(Services);
                 _successMessage = "Your account will not be deleted.";
                 await OnDeletionCancelled.InvokeAsync();
             }, "Cancelling the deletion");
         }
+
+        /// <summary>Hosts that manage tokens themselves have no session manager; there is nothing to clear then.</summary>
+        internal static Task ClearSessionPendingDeletionAsync(IServiceProvider services) =>
+            services.GetService<IWildwoodSessionManager>()?.ClearPendingDeletionAsync() ?? Task.CompletedTask;
 
         private async Task DownloadExport()
         {

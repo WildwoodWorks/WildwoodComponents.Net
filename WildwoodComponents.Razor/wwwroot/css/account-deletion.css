@@ -1,4 +1,4 @@
-/* AccountDeletion ViewComponent. Colors come from the shared --ww-* variables. */
+/* AccountDeletion and PendingDeletionBanner ViewComponents. Colors come from the shared --ww-* variables. */
 .ww-account-deletion {
     color: var(--ww-text-primary, #212529);
 }
@@ -28,4 +28,21 @@
     background: var(--ww-danger, #dc3545);
     border-color: var(--ww-danger, #dc3545);
     color: var(--ww-btn-primary-text, #ffffff);
+}
+
+.ww-pending-deletion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ww-warning-border, #ffecb5);
+    border-radius: var(--ww-border-radius-sm, 0.25rem);
+    background: var(--ww-warning-bg, #fff3cd);
+    color: var(--ww-warning-text, #664d03);
+}
+
+.ww-pending-deletion-error {
+    flex-basis: 100%;
+    color: var(--ww-danger, #842029);
 }

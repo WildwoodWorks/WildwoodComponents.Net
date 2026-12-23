@@ -32,6 +32,13 @@
             }
         </div>
     }
+    else if (_scheduled != null)
+    {
+        @* The API has ended every session, so there is no "Keep my account" here: it could only be refused. *@
+        <div data-ww-account-deletion-state="scheduled">
+            <p class="mb-0">Your account will be deleted on <strong>@FormatDate(_scheduled.ScheduledFor)</strong>. You have been signed out. Sign in again before then if you change your mind.</p>
+        </div>
+    }
     else
     {
         @if (_status.ExportEnabled)
@@ -49,7 +56,7 @@
 
             @if (_status.Pending != null)
             {
-                <div data-ww-account-deletion-state="scheduled">
+                <div data-ww-account-deletion-state="pending">
                     <p>Your account is scheduled for deletion on <strong>@FormatDate(_status.Pending.ScheduledFor)</strong>. Until then you can change your mind.</p>
                     <button type="button" class="btn btn-outline-primary" disabled="@IsLoading"
                             @onclick="CancelDeletion" data-ww-account-deletion-cancel>Keep my account</button>

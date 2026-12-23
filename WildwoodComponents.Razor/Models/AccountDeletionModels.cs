@@ -12,3 +12,10 @@ public class AccountDeletionViewModel
     /// <summary>Null when the status could not be read (signed out, or the API is unreachable).</summary>
     public AccountDeletionStatus? Status { get; set; }
 }
+
+/// <summary>View model for the PendingDeletionBanner ViewComponent.</summary>
+public class PendingDeletionBannerViewModel
+{
+    public string ProxyBaseUrl { get; set; } = "/api/wildwood-account";
+    public PendingDeletion Pending { get; set; } = new();
+}

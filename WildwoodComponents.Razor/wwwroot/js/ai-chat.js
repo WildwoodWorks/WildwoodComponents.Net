@@ -23,6 +23,9 @@
  * The decisions the two mechanisms turn on are pure functions at the top of this file, exported
  * through a guarded `module.exports` and covered by
  * WildwoodComponents.Tests/Razor/js/ai-chat-speech.selftest.mjs.
+ *
+ * Assistant messages are shown as lightweight markdown with pipe tables: chatMarkdownToHtml below is
+ * the browser copy of Shared/Utilities/ChatMarkdownFormatter.cs and gives the same HTML.
  */
 (function () {
     'use strict';
@@ -234,14 +237,18 @@
             if (empty) empty.remove();
         }
 
-        function addMessage(role, content, timestamp) {
+        function addMessage(role, content, timestamp, isError) {
             clearEmptyState();
             var div = document.createElement('div');
             div.className = 'ww-message ' + role;
 
             var bubble = document.createElement('div');
             bubble.className = 'ww-message-bubble';
-            bubble.textContent = content;
+            if (role === 'assistant' && !isError) {
+                bubble.innerHTML = chatMarkdownToHtml(content);
+            } else {
+                bubble.textContent = content;
+            }
             div.appendChild(bubble);
 
             var meta = document.createElement('div');
@@ -300,7 +307,7 @@
             apiCall('POST', '/chat', request)
                 .then(function (result) {
                     if (result.isError) {
-                        addMessage('assistant', 'Error: ' + (result.errorMessage || 'Unknown error'));
+                        addMessage('assistant', 'Error: ' + (result.errorMessage || 'Unknown error'), null, true);
                     } else {
                         addMessage('assistant', result.response, result.createdAt);
                         // The server decides which session the message landed in: follow it
@@ -311,7 +318,7 @@
                     }
                 })
                 .catch(function (err) {
-                    addMessage('assistant', 'Error: ' + err.message);
+                    addMessage('assistant', 'Error: ' + err.message, null, true);
                 })
                 .finally(function () {
                     isProcessing = false;
@@ -435,7 +442,7 @@
                     }
                 })
                 .catch(function (err) {
-                    addMessage('assistant', 'Failed to load session: ' + err.message);
+                    addMessage('assistant', 'Failed to load session: ' + err.message, null, true);
                 });
         }
 
@@ -1079,7 +1086,132 @@
         }
     }
 
+    // ===== CHAT MARKDOWN =====
+
+    /**
+     * Turns an assistant message into display HTML. Everything is encoded before any markup is added,
+     * so model output can never inject tags. Same rules and output as ChatMarkdownFormatter.ToHtml.
+     */
+    function chatMarkdownToHtml(content) {
+        if (!content) return '';
+
+        var lines = String(content).replace(/\r\n?/g, '\n').split('\n');
+        var html = '';
+        var pending = [];
+        var inFence = false;
+        var i = 0;
+
+        while (i < lines.length) {
+            var table = null;
+            if (isFenceLine(lines[i])) {
+                inFence = !inFence;
+            } else if (!inFence && i + 1 < lines.length) {
+                table = readTableHeader(lines[i], lines[i + 1]);
+            }
+            if (!table) {
+                pending.push(lines[i]);
+                i += 1;
+                continue;
+            }
+
+            // The table is a block, so blank lines beside it are only separation.
+            while (pending.length && isBlankLine(pending[pending.length - 1])) pending.pop();
+            html += formatInline(pending.join('\n'));
+            pending = [];
+
+            var rows = [];
+            i += 2;
+            while (i < lines.length && !isBlankLine(lines[i]) && !isFenceLine(lines[i]) && hasUnescapedPipe(lines[i])) {
+                rows.push(splitCells(lines[i]));
+                i += 1;
+            }
+            html += formatTable(table, rows);
+            if (i < lines.length && isBlankLine(lines[i])) i += 1;
+        }
+
+        return html + formatInline(pending.join('\n'));
+    }
+
+    function formatInline(text) {
+        return text
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/\n/g, '<br>')
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.*?)\*/g, '<em>$1</em>')
+            .replace(/`(.*?)`/g, '<code>$1</code>');
+    }
+
+    function formatTable(table, rows) {
+        // Ragged rows: missing cells are empty and extra cells are dropped.
+        function row(tag, cells) {
+            return '<tr>' + table.alignments.map(function (align, column) {
+                var style = align ? ' style="text-align:' + align + '"' : '';
+                return '<' + tag + style + '>' + formatInline(cells[column] || '') + '</' + tag + '>';
+            }).join('') + '</tr>';
+        }
+        return '<div class="ai-chat-table-wrap"><table class="ai-chat-table"><thead>' + row('th', table.header) +
+            '</thead><tbody>' + rows.map(function (cells) { return row('td', cells); }).join('') +
+            '</tbody></table></div>';
+    }
+
+    /** The header cells and column alignments, or null when the two lines do not start a table. */
+    function readTableHeader(headerLine, delimiterLine) {
+        if (!hasUnescapedPipe(headerLine) || !hasUnescapedPipe(delimiterLine)) return null;
+
+        var delimiters = splitCells(delimiterLine);
+        if (!delimiters.every(function (cell) { return /^:?-+:?$/.test(cell); })) return null;
+        var header = splitCells(headerLine);
+        if (header.length !== delimiters.length) return null;
+
+        return {
+            header: header,
+            alignments: delimiters.map(function (cell) {
+                var left = cell.charAt(0) === ':';
+                var right = cell.charAt(cell.length - 1) === ':';
+                return left && right ? 'center' : right ? 'right' : left ? 'left' : '';
+            })
+        };
+    }
+
+    /** Trimmed cells. The outer pipes are optional and `\|` is a literal pipe inside a cell. */
+    function splitCells(line) {
+        var text = line.trim();
+        if (text.charAt(0) === '|') text = text.slice(1);
+        if (/(^|[^\\])\|$/.test(text)) text = text.slice(0, -1);
+
+        var cells = [''];
+        for (var k = 0; k < text.length; k++) {
+            if (text.charAt(k) === '\\' && text.charAt(k + 1) === '|') {
+                cells[cells.length - 1] += '|';
+                k += 1;
+            } else if (text.charAt(k) === '|') {
+                cells.push('');
+            } else {
+                cells[cells.length - 1] += text.charAt(k);
+            }
+        }
+        return cells.map(function (cell) { return cell.trim(); });
+    }
+
+    function hasUnescapedPipe(line) {
+        return /(^|[^\\])\|/.test(line);
+    }
+
+    function isFenceLine(line) {
+        return /^\s*```/.test(line);
+    }
+
+    function isBlankLine(line) {
+        return line.trim() === '';
+    }
+
     var api = {
+        chatMarkdownToHtml: chatMarkdownToHtml,
+
         MAX_RECORDING_SECONDS: MAX_RECORDING_SECONDS,
         MAX_RECORDING_BYTES: MAX_RECORDING_BYTES,
         RECORDING_MIME_PREFERENCE: RECORDING_MIME_PREFERENCE,

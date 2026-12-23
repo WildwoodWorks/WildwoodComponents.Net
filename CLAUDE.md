@@ -19,12 +19,11 @@ Solution file: `WildwoodComponents.Net.slnx`
 | **WildwoodComponents.WebForms.Tests** | xUnit tests for the WebForms package, **net48** (Windows-only run) |
 | **WildwoodComponentsTestSuiteBlazor** | Blazor test harness app with test pages for each component |
 
-Counts, with the rule that produces them so they stay reproducible (2026-09-19): **Blazor = 53**
-(`.razor` files under `WildwoodComponents.Blazor/Components/`, 56, minus the three `*Demo.razor`
+Counts, with the rule that produces them so they stay reproducible (2026-12-23): **Blazor = 56**
+(`.razor` files under `WildwoodComponents.Blazor/Components/`, 59, minus the three `*Demo.razor`
 host samples — the Registration & Subscription shell, its three views and their `Parts/` are
-included). **Razor = 34** (`*ViewComponent.cs` under `WildwoodComponents.Razor/Components/`; the
-newest are the Registration & Subscription pricing, signup and manage ViewComponents and the
-`RegistrationAndSubscription` shell). **Test suite = 26** unique `@page` routes.
+included). **Razor = 36** (`*ViewComponent.cs` under `WildwoodComponents.Razor/Components/`; the
+newest are `AccountDeletion` and `PendingDeletionBanner`). **Test suite = 27** unique `@page` routes.
 
 ### Dependency Graph
 

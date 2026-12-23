@@ -1135,7 +1135,8 @@ enabled for the app (`IsPasskeyEnabledAsync`) and the browser supports WebAuthn;
 `show-passkey-sign-in="false"` to hide it. The script asks `/passkey-options` for the challenge,
 runs the browser's passkey prompt, and posts the assertion to `/passkey-verify` with the options'
 `sessionId`. The API checks the assertion against the challenge that session issued, so the
-browser cannot pick someone else's. A dismissed prompt shows no error.
+browser cannot pick someone else's. A dismissed prompt shows a note
+(`data-ww-passkey-note="unfinished"`), not an error.
 
 `VerifyPasskeyAuthenticationAsync` stores the tokens the way `LoginAsync` does, so `/passkey-verify`
 is `/login` with a different first line:
@@ -1298,6 +1299,48 @@ JWT, but your cookie needs a name and the session stores tokens only.
 > The WebForms package's `WildwoodProxyHandlerBase.ResolveReturnUrl` shows the shape: anything not
 > rooted-and-local falls back to `/`, including protocol-relative targets and ones hiding a
 > tab/CR/LF.
+
+---
+
+## Account deletion and data export (ships with the library)
+
+`<vc:account-deletion />` lets the signed-in user delete their account and download their data.
+`<vc:pending-deletion-banner />` belongs in the layout. It shows only while the user's account is
+scheduled for deletion, and its button keeps the account. Signing in again does not cancel a
+deletion, so the banner is the user's reminder.
+
+```html
+<vc:pending-deletion-banner />
+<vc:account-deletion signed-out-url="/" />
+
+<link rel="stylesheet" href="~/_content/WildwoodComponents.Razor/css/account-deletion.css" />
+<script src="~/_content/WildwoodComponents.Razor/js/account-deletion.js"></script>
+```
+
+Both use the shipped proxy at `/api/wildwood-account`, so the host needs `AddControllers()` and
+`MapControllers()`. The banner asks the API for the status on every render. Pass `pending` from the
+sign-in response (`PendingDeletion`) to skip that call.
+
+The component's state is in `data-ww-account-deletion-state`:
+
+| State | Meaning |
+|---|---|
+| `ready` | The user can ask for deletion |
+| `pending` | A deletion is scheduled and the user can still keep the account |
+| `scheduled` | The user just asked for deletion and is signed out. Signing in again is the way back |
+| `erased` | The account was deleted at once |
+| `disabled` | The app does not let users delete their own account |
+
+`ww-account-deletion` fires when a deletion is scheduled or done, and
+`ww-account-deletion-cancelled` when the user keeps the account. Both bubble.
+
+---
+
+## AI chat: message formatting
+
+Assistant messages show bold, italics, inline code, line breaks and markdown pipe tables, the same as
+the Blazor chat. `ai-chat.js` escapes the message before it adds any markup. User messages and error
+messages are plain text.
 
 ---
 
