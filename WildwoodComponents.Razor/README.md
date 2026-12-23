@@ -1336,6 +1336,14 @@ The component's state is in `data-ww-account-deletion-state`:
 
 ---
 
+## AI chat: message formatting
+
+Assistant messages show bold, italics, inline code, line breaks and markdown pipe tables, the same as
+the Blazor chat. `ai-chat.js` escapes the message before it adds any markup. User messages and error
+messages are plain text.
+
+---
+
 ## AI chat: voice input (ships with the library)
 
 `<vc:ai-chat />` has one mic button with **two mechanisms** behind it, picked once per component,
