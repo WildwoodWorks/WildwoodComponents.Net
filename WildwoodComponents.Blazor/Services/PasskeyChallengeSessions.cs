@@ -12,7 +12,8 @@ namespace WildwoodComponents.Blazor.Services
     internal sealed class PasskeyChallengeSessions
     {
         private const int Capacity = 32;
-        private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
+        // Longer than the server keeps a challenge (at most 11 minutes), so a slow prompt still finds its session.
+        private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(12);
 
         private readonly object _gate = new();
         private readonly Dictionary<string, (string SessionId, DateTime IssuedAt)> _byChallenge = new(StringComparer.Ordinal);

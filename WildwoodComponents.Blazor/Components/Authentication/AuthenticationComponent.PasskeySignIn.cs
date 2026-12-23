@@ -23,6 +23,12 @@ public partial class AuthenticationComponent
     /// </summary>
     [Parameter] public bool ShowPasskeySignIn { get; set; } = true;
 
+    /// <summary>
+    /// The last passkey prompt ended without a sign-in. A browser with no passkey for the site offers only
+    /// phones and security keys, never the device in use, so the login view then says how to add one.
+    /// </summary>
+    private bool _passkeySignInUnfinished;
+
     /// <summary>The login view renders the passkey button.</summary>
     private bool ShowPasskeySignInButton => ShowPasskeySignIn && _passkeyEnabled && _webAuthnSupported;
 
@@ -84,7 +90,8 @@ public partial class AuthenticationComponent
     /// <summary>
     /// Signs in with a passkey: options from the server, the browser's WebAuthn prompt, verify, then
     /// the same checks a password sign-in runs (two-factor, forced reset, disclaimers, required
-    /// enrollment). A passkey sign-in is never a new signup. A dismissed prompt shows no error.
+    /// enrollment). A passkey sign-in is never a new signup. A dismissed or
+    /// timed-out prompt shows a note, not an error.
     /// </summary>
     private async Task HandlePasskeyLogin()
     {
@@ -93,6 +100,7 @@ public partial class AuthenticationComponent
         if (!_initializationComplete) return;
 
         _successMessage = "";
+        _passkeySignInUnfinished = false;
         ClearError();
         ClearNewSignupMark();
 
@@ -108,11 +116,17 @@ public partial class AuthenticationComponent
             System.Text.Json.JsonElement credential;
             try
             {
-                credential = await JS.InvokeAsync<System.Text.Json.JsonElement>("webauthnAuthenticate", options);
+                credential = await WebAuthnScript.RunCeremonyAsync(JS, "webauthnAuthenticate", options);
             }
             catch (JSException ex) when (IsPasskeyCancellation(ex.Message))
             {
-                // The user dismissed the prompt: nothing failed, so say nothing.
+                // The user dismissed the prompt: nothing failed, so no error.
+                _passkeySignInUnfinished = true;
+                return;
+            }
+            catch (TimeoutException)
+            {
+                _passkeySignInUnfinished = true;
                 return;
             }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -29,6 +30,43 @@ namespace WildwoodComponents.Blazor.Services
             {
                 return false;
             }
+        }
+
+        /// <summary>What webauthn.js gives the browser when the server sends no timeout.</summary>
+        private const int DefaultCeremonyTimeoutMs = 60000;
+
+        /// <summary>Time past the browser's own limit, so the browser reports a timeout before this call does.</summary>
+        private static readonly TimeSpan CeremonyMargin = TimeSpan.FromSeconds(30);
+
+        /// <summary>
+        /// Runs <c>webauthnRegister</c> or <c>webauthnAuthenticate</c> and waits as long as the browser prompt
+        /// may stay open. Blazor Server cancels a plain interop call after one minute, which is less than it
+        /// takes to scan a QR code and approve on a phone: the prompt finished and nothing received the answer.
+        /// </summary>
+        /// <exception cref="TimeoutException">The prompt was not answered in time.</exception>
+        public static async Task<JsonElement> RunCeremonyAsync(IJSRuntime js, string function, object options)
+        {
+            try
+            {
+                return await js.InvokeAsync<JsonElement>(function, CeremonyLimit(options), options);
+            }
+            catch (TaskCanceledException ex)
+            {
+                throw new TimeoutException("The passkey prompt timed out. Please try again.", ex);
+            }
+        }
+
+        /// <summary>The <c>timeout</c> in the server's options (milliseconds) plus the margin.</summary>
+        internal static TimeSpan CeremonyLimit(object options)
+        {
+            var timeoutMs = options is JsonElement { ValueKind: JsonValueKind.Object } json
+                && json.TryGetProperty("timeout", out var value)
+                && value.ValueKind == JsonValueKind.Number
+                && value.TryGetInt32(out var parsed)
+                && parsed > 0
+                    ? parsed
+                    : DefaultCeremonyTimeoutMs;
+            return TimeSpan.FromMilliseconds(timeoutMs) + CeremonyMargin;
         }
     }
 }
