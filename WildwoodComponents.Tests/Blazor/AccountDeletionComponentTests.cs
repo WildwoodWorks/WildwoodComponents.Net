@@ -157,6 +157,76 @@ public class AccountDeletionComponentTests : IDisposable
         Assert.Contains("That confirmation did not match.", cut.Find("[data-ww-account-deletion-error]").TextContent);
     }
 
+    /// <summary>The same words React, React Native and Swift show under the grace-period sentence.</summary>
+    internal const string WhatIsKept =
+        "We delete your account and your personal data. An organization you belong to may keep the work you did there, no longer linked to your account. Records the law requires us to keep, such as payments, are kept without your name or email.";
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(30)]
+    public void TheReadyCard_SaysWhatIsKept_RightAfterTheGracePeriodSentence(int graceDays)
+    {
+        _status.GracePeriodDays = graceDays;
+        var cut = Render();
+
+        var paragraphs = cut.Find("[data-ww-account-deletion-state='ready']").QuerySelectorAll("p");
+        var grace = paragraphs.Select((p, i) => (p, i)).Single(x => x.p.TextContent.Contains(graceDays <= 0 ? "right away" : "Sign back in before then")).i;
+        var kept = paragraphs[grace + 1];
+        Assert.Equal(WhatIsKept, kept.TextContent);
+        Assert.Contains("text-muted", kept.ClassList);
+        Assert.Contains("small", kept.ClassList);
+    }
+
+    [Fact]
+    public void WhatIsKept_IsNotShown_WhileADeletionIsPending()
+    {
+        _status.Pending = new PendingDeletion { RequestId = "req-9", ScheduledFor = DateTime.UtcNow.AddDays(3) };
+        var cut = Render();
+
+        Assert.NotNull(cut.Find("[data-ww-account-deletion-state='pending']"));
+        Assert.DoesNotContain(WhatIsKept, cut.Markup);
+    }
+
+    [Fact]
+    public void WhatIsKept_IsNotShown_WhenSelfServiceIsOff()
+    {
+        _status.Enabled = false;
+        var cut = Render();
+
+        Assert.NotNull(cut.Find("[data-ww-account-deletion-state='disabled']"));
+        Assert.DoesNotContain(WhatIsKept, cut.Markup);
+    }
+
+    [Fact]
+    public void WhatIsKept_IsGone_OnceTheDeletionIsScheduled()
+    {
+        _account.Handle("RequestDeletionAsync", _ => Task.FromResult(new AccountDeletionResult { RequestId = "req-1", Status = "Scheduled", ScheduledFor = DateTime.UtcNow.AddDays(7) }));
+        var cut = Render();
+
+        cut.Find("[data-ww-account-deletion-password]").Input("hunter2");
+        cut.Find("[data-ww-account-deletion-confirm]").Input("DELETE");
+        cut.Find("[data-ww-account-deletion-submit]").Click();
+
+        cut.WaitForElement("[data-ww-account-deletion-state='scheduled']");
+        Assert.DoesNotContain(WhatIsKept, cut.Markup);
+    }
+
+    [Fact]
+    public void WhatIsKept_IsGone_OnceTheAccountIsErased()
+    {
+        _status.GracePeriodDays = 0;
+        _account.Handle("RequestDeletionAsync", _ => Task.FromResult(new AccountDeletionResult { RequestId = "req-2", Status = "Completed", ErasureReference = "ref-42" }));
+        var cut = Render();
+
+        cut.Find("[data-ww-account-deletion-password]").Input("hunter2");
+        cut.Find("[data-ww-account-deletion-confirm]").Input("DELETE");
+        cut.Find("[data-ww-account-deletion-submit]").Click();
+
+        cut.WaitForElement("[data-ww-account-deletion-state='erased']");
+        Assert.DoesNotContain(WhatIsKept, cut.Markup);
+    }
+
     [Fact]
     public void WhenTheAppTurnedSelfServiceOff_ThereIsNoDeleteButton_ButExportStillWorks()
     {
